@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ETH-Mining Pools</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #030712;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        .hero-black-blue {
+            background:
+                radial-gradient(circle at 85% 15%, rgba(37, 99, 235, 0.35), transparent 55%),
+                linear-gradient(160deg, #020617 0%, #0b1630 60%, #040914 100%);
+        }
+
+        .bb-card {
+            background: #0a101f;
+            border: 1px solid rgba(59, 130, 246, 0.18);
+            border-radius: 1rem;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .anim-float { animation: floatSlow 4.2s ease-in-out infinite; }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+        }
+
+        #toast {
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        #app-shell {
+            width: 100%;
+            max-width: 430px;
+            min-height: 100vh;
+            margin: 0 auto;
+            background-color: #050914;
+            border-left: 1px solid rgba(37, 99, 235, 0.15);
+            border-right: 1px solid rgba(37, 99, 235, 0.15);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+            position: relative;
+            transition: max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #app-shell.full-width {
+            max-width: 100%;
+            border-left: none;
+            border-right: none;
+        }
+        .touch-target {
+            min-height: 44px;
+            min-width: 44px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- Floating View Mode Toggle (Desktop/Tablet) -->
+    <div class="hidden sm:flex fixed top-4 right-4 z-50 bg-slate-950/95 border border-blue-500/30 shadow-xl rounded-full p-1 items-center gap-1">
+        <button id="view-mobile-btn" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition">
+            Mobile View
+        </button>
+        <button id="view-full-btn" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition">
+            Full Width
+        </button>
+    </div>
+
+    <div id="app-shell" class="flex flex-col overflow-x-hidden">
+        <!-- Hero Header -->
+        <header class="hero-black-blue text-white relative overflow-hidden border-b border-blue-900/50">
+            <div class="px-4 pt-3 pb-6 relative z-10">
+                <nav class="flex items-center justify-between gap-2 mb-5">
+                    <!-- Language Dropdown -->
+                    <div class="relative" id="lang-dropdown-container">
+                        <button id="lang-btn" type="button" class="touch-target flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:text-white px-2.5 rounded-xl bg-black/40 border border-blue-500/25 transition">
+                            <span id="current-lang">English</span>
+                            <svg class="w-3 h-3 text-blue-400" viewBox="0 0 12 12" fill="currentColor">
+                                <path d="M2 4l4 5 4-5H2z"/>
+                            </svg>
+                        </button>
+                        <div id="lang-menu" class="hidden absolute left-0 mt-1.5 w-36 bg-slate-950 text-slate-100 rounded-xl shadow-2xl border border-blue-500/25 py-1 z-50">
+                            <button type="button" data-lang="English" class="lang-option w-full text-left px-4 py-2 text-xs hover:bg-blue-950/60 transition">English</button>
+                            <button type="button" data-lang="Español" class="lang-option w-full text-left px-4 py-2 text-xs hover:bg-blue-950/60 transition">Español</button>
+                            <button type="button" data-lang="中文" class="lang-option w-full text-left px-4 py-2 text-xs hover:bg-blue-950/60 transition">中文</button>
+                            <button type="button" data-lang="Français" class="lang-option w-full text-left px-4 py-2 text-xs hover:bg-blue-950/60 transition">Français</button>
+                        </div>
+                    </div>
+
+                    <!-- Brand -->
+                    <div class="flex items-center gap-1.5 select-none">
+                        <svg class="w-4 h-5 flex-shrink-0 text-blue-400" viewBox="0 0 24 36" fill="currentColor">
+                            <path d="M12 0L0 17.82L12 24.9V0Z" fill-opacity="0.95"/>
+                            <path d="M12 0L24 17.82L12 24.9V0Z" fill-opacity="0.65"/>
+                            <path d="M12 35.86V27.17L0 19.99L12 35.86Z" fill-opacity="0.85"/>
+                            <path d="M12 35.86V27.17L24 19.99L12 35.86Z" fill-opacity="0.55"/>
+                        </svg>
+                        <h1 class="text-[15px] font-semibold tracking-tight text-white whitespace-nowrap">ETH-Mining Pools</h1>
+                    </div>
+
+                    <!-- Right Controls: Wallet + Copy Link -->
+                    <div class="flex items-center gap-1.5">
+                        <button id="connect-wallet-btn" type="button" class="touch-target px-3 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white text-[11px] font-semibold transition active:scale-95 whitespace-nowrap">
+                            Connect
+                        </button>
+                        <button id="copy-link-btn" type="button" aria-label="Copy node link" class="touch-target flex items-center justify-center rounded-xl bg-black/40 border border-blue-500/25 text-slate-200 hover:text-white hover:bg-blue-950/50 transition active:scale-95">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                            </svg>
+                        </button>
+                    </div>
+                </nav>
+
+                <!-- Hero Row -->
+                <div class="grid grid-cols-12 items-center gap-2">
+                    <div class="col-span-7 z-10">
+                        <span id="wallet-status-badge" class="inline-block text-[10px] uppercase tracking-widest font-semibold text-blue-300 bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 rounded-full mb-2">
+                            Not Connected
+                        </span>
+                        <h2 class="text-[22px] font-bold tracking-tight text-white leading-tight mb-1">
+                            Receive Voucher
+                        </h2>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-4">
+                            Connect your wallet to join the node and start from 0.
+                        </p>
+                        <button id="invite-btn" type="button" class="touch-target inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs px-4 py-2 rounded-full shadow-lg shadow-blue-900/40 transition active:scale-95">
+                            <span>Invite</span>
+                        </button>
+                    </div>
+
+                    <div class="col-span-5 flex justify-end">
+                        <svg class="w-full max-w-[160px] h-auto overflow-visible anim-float" viewBox="0 0 220 150" fill="none">
+                            <ellipse cx="110" cy="96" rx="74" ry="28" fill="#1d4ed8" fill-opacity="0.22" stroke="#3b82f6" stroke-opacity="0.5"/>
+                            <path d="M110 22L146 76L110 98L74 76L110 22Z" fill="#2563eb"/>
+                            <path d="M110 22L146 76L110 98V22Z" fill="#60a5fa"/>
+                            <path d="M110 108L146 86L110 136L74 86L110 108Z" fill="#1e3a8a"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Segmented Tab Bar -->
+        <div class="sticky top-0 z-30 bg-black/90 backdrop-blur border-b border-blue-950 px-4 py-2.5">
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-blue-900/40">
+                <button id="tab-pool" type="button" class="tab-btn active py-2.5 rounded-lg text-sm font-semibold text-slate-400 transition">
+                    Mining pool
+                </button>
+                <button id="tab-account" type="button" class="tab-btn py-2.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition">
+                    Account
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="flex-1 px-4 py-6">
+            <!-- TAB 1: Mining Pool -->
+            <section id="view-pool" class="space-y-5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-white tracking-tight">Pool data</h2>
+                    <span id="pool-sync-label" class="text-xs text-blue-400 font-medium">● Standby</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bb-card p-4">
+                        <p class="text-[11px] text-slate-400 mb-1">Total output</p>
+                        <p id="pool-total-output" class="text-sm font-bold text-blue-400 tabular-nums">0.0000 ETH</p>
+                    </div>
+                    <div class="bb-card p-4">
+                        <p class="text-[11px] text-slate-400 mb-1">Valid node</p>
+                        <p id="pool-valid-nodes" class="text-sm font-bold text-blue-300 tabular-nums">0</p>
+                    </div>
+                    <div class="bb-card p-4">
+                        <p class="text-[11px] text-slate-400 mb-1">Participant</p>
+                        <p id="pool-participants" class="text-sm font-bold text-white tabular-nums">0</p>
+                    </div>
+                    <div class="bb-card p-4">
+                        <p class="text-[11px] text-slate-400 mb-1">User Revenue</p>
+                        <p id="pool-user-revenue" class="text-sm font-bold text-white tabular-nums">0.00 USDT</p>
+                    </div>
+                </div>
+
+                <div class="bb-card p-5">
+                    <div class="flex items-center justify-between pb-3 mb-2 border-b border-blue-950">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">USDT Tier</span>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-blue-400">Earnings ratio</span>
+                    </div>
+                    <div class="divide-y divide-slate-900 text-xs">
+                        <div class="flex items-center justify-between py-3">
+                            <span class="text-slate-300 tabular-nums">100 – 10,000 USDT</span>
+                            <span class="font-bold text-blue-400 tabular-nums">2.00% – 4.50%</span>
+                        </div>
+                        <div class="flex items-center justify-between py-3">
+                            <span class="text-slate-300 tabular-nums">10,001 – 50,000 USDT</span>
+                            <span class="font-bold text-blue-400 tabular-nums">4.50% – 8.00%</span>
+                        </div>
+                        <div class="flex items-center justify-between py-3">
+                            <span class="text-slate-300 tabular-nums">50,001 – 200,000 USDT</span>
+                            <span class="font-bold text-blue-400 tabular-nums">8.00% – 12.00%</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-3">
+                            <span class="text-slate-300 tabular-nums">200,001 – 500,000 USDT</span>
+                            <span class="font-bold text-blue-400 tabular-nums">12.00% – 15.00%</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: Account -->
+            <section id="view-account" class="hidden space-y-5">
+                <h2 class="text-lg font-bold text-white tracking-tight">My Account</h2>
+
+                <div class="bb-card p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-slate-400">Total Output</span>
+                        <span id="account-total-output" class="text-base font-bold text-blue-400 tabular-nums">0.0000 ETH</span>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-900">
+                        <span class="text-xs text-slate-400">Wallet Balance</span>
+                        <span id="wallet-balance" class="text-base font-bold text-white tabular-nums">0.00 USDT</span>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-900">
+                        <span class="text-xs text-slate-400">Exchangeable ETH</span>
+                        <span id="exchangeable-eth" class="text-base font-bold text-blue-300 tabular-nums">0.0000 ETH</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 pt-3">
+                        <button id="quick-withdraw-btn" type="button" class="touch-target rounded-xl bg-slate-900 border border-blue-500/30 hover:bg-blue-950/50 text-blue-300 font-semibold text-sm transition">
+                            Withdraw
+                        </button>
+                        <button id="quick-exchange-btn" type="button" class="touch-target rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition">
+                            Join Pool
+                        </button>
+                    </div>
+                </div>
+
+                <div id="exchange-card" class="bb-card p-5 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white">Deposit / Preview ETH → USDT</h3>
+                        <span class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-full">1 ETH ≈ 3,280.50</span>
+                    </div>
+                    <div class="relative">
+                        <input id="eth-input" type="number" step="0.0001" min="0" value="0" placeholder="0.0000" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
+                        <button id="max-eth-btn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-400 bg-blue-500/15 px-3 py-1.5 rounded-lg">
+                            MAX
+                        </button>
+                    </div>
+                    <div id="usdt-output" class="touch-target flex items-center w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-blue-300 font-bold tabular-nums">
+                        0.00 USDT
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button id="join-pool-btn" type="button" class="touch-target w-full rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition active:scale-95">
+                            Join Pool
+                        </button>
+                        <button id="redeem-btn" type="button" class="touch-target w-full rounded-xl bg-slate-900 border border-blue-500/30 hover:bg-blue-950/50 text-blue-200 font-semibold text-sm transition active:scale-95">
+                            Redeem (Quote)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bb-card p-5">
+                    <h3 class="text-sm font-bold text-white mb-3">Recent Activity</h3>
+                    <div id="activity-list" class="text-center py-6 text-xs text-slate-500">
+                        No transactions yet. Connect your wallet to get started.
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Invite Modal -->
+        <div id="invite-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div id="modal-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+            <div class="relative bb-card max-w-md w-full p-6 z-10">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base font-bold text-white">Invite Friends</h3>
+                    <button id="close-modal-btn" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
+                </div>
+                <p class="text-xs text-slate-300 mb-4">Share your referral link below to invite others to the pool.</p>
+                <div class="flex items-center gap-2 bg-black border border-blue-900/60 rounded-xl p-2 pl-3 mb-3">
+                    <input id="referral-link" type="text" readonly value="https://eth-mining-pools.app/invite" class="flex-1 bg-transparent text-xs text-white outline-none truncate">
+                    <button id="copy-ref-btn" type="button" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg">Copy</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast -->
+        <div id="toast" class="pointer-events-none opacity-0 translate-y-2 fixed bottom-6 left-1/2 -translate-x-1/2 bg-black border border-blue-500/50 text-white text-xs font-semibold px-5 py-2.5 rounded-full shadow-2xl z-50 whitespace-nowrap">
+            Copied to clipboard
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const ETH_RATE = 3280.50;
+
+            // Replace with your deployed MiningPool address from Remix
+            const CONTRACT_ADDRESS = "0xYourDeployedMiningPoolAddress";
+            const EXPECTED_CHAIN_ID = 1n; // 1n = Mainnet, 11155111n = Sepolia
+            const CONTRACT_ABI = [
+                "function joinPool() external payable",
+                "function withdraw(uint256 amount) external",
+                "function getUserBalance(address user) external view returns (uint256)",
+                "function getPoolStats() external view returns (uint256, uint256)"
+            ];
+
+            // Real per-user starting state: everything begins at 0
+            let userState = {
+                totalOutputEth: 0,
+                walletBalanceUsdt: 0,
+                exchangeableEth: 0
+            };
+
+            let provider, signer, poolContract, userAddress;
+
+            const toastEl = document.getElementById('toast');
+            let toastTimer;
+            function showToast(message) {
+                toastEl.textContent = message;
+                toastEl.classList.remove('opacity-0', 'translate-y-2');
+                toastEl.classList.add('opacity-100', 'translate-y-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.remove('opacity-100', 'translate-y-0');
+                    toastEl.classList.add('opacity-0', 'translate-y-2');
+                }, 2200);
+            }
+
+            async function copyText(text, successMsg) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                } catch (_) {
+                    const tmp = document.createElement('textarea');
+                    tmp.value = text;
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    document.execCommand('copy');
+                    tmp.remove();
+                }
+                showToast(successMsg);
+            }
+
+            function renderBalances() {
+                document.getElementById('account-total-output').textContent = `${userState.totalOutputEth.toFixed(4)} ETH`;
+                document.getElementById('wallet-balance').textContent = `${userState.walletBalanceUsdt.toFixed(2)} USDT`;
+                document.getElementById('exchangeable-eth').textContent = `${userState.exchangeableEth.toFixed(4)} ETH`;
+            }
+            renderBalances();
+
+            function appendActivity(title, amountText, statusText) {
+                const list = document.getElementById('activity-list');
+                if (list.textContent.includes('No transactions yet')) {
+                    list.innerHTML = '';
+                    list.className = 'divide-y divide-slate-900 text-xs';
+                }
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between py-3';
+                row.innerHTML = `
+                    <div>
+                        <p class="font-semibold text-white">${title}</p>
+                        <p class="text-slate-500">Just now</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-blue-400 tabular-nums">${amountText}</p>
+                        <p class="text-emerald-400">${statusText}</p>
+                    </div>
+                `;
+                list.prepend(row);
+            }
+
+            async function syncOnChainData() {
+                if (!poolContract || !userAddress) return;
+                const [totalOutputWei, validNodes] = await poolContract.getPoolStats();
+                const userBalWei = await poolContract.getUserBalance(userAddress);
+
+                const totalEth = Number(ethers.formatEther(totalOutputWei));
+                const userEth = Number(ethers.formatEther(userBalWei));
+
+                document.getElementById('pool-total-output').textContent = `${totalEth.toFixed(4)} ETH`;
+                document.getElementById('pool-valid-nodes').textContent = validNodes.toString();
+                document.getElementById('pool-sync-label').textContent = '● Synced';
+
+                userState.totalOutputEth = userEth;
+                userState.exchangeableEth = userEth;
+                renderBalances();
+            }
+
+            async function connectWallet() {
+                if (!window.ethereum) {
+                    return showToast('Open in a browser with an injected wallet (e.g. MetaMask).');
+                }
+                provider = new ethers.BrowserProvider(window.ethereum);
+                await provider.send('eth_requestAccounts', []);
+
+                const net = await provider.getNetwork();
+                if (net.chainId !== EXPECTED_CHAIN_ID) {
+                    const hexId = '0x' + EXPECTED_CHAIN_ID.toString(16);
+                    try {
+                        await window.ethereum.request({
+                            method: 'wallet_switchEthereumChain',
+                            params: [{ chainId: hexId }]
+                        });
+                    } catch (_) {
+                        return showToast(`Switch wallet to chain ${EXPECTED_CHAIN_ID.toString()}`);
+                    }
+                }
+
+                signer = await provider.getSigner();
+                userAddress = await signer.getAddress();
+
+                const shortAddr = `${userAddress.slice(0, 6)}...${userAddress.slice(-4)}`;
+                document.getElementById('connect-wallet-btn').textContent = shortAddr;
+                document.getElementById('wallet-status-badge').textContent = shortAddr;
+
+                if (ethers.isAddress(CONTRACT_ADDRESS)) {
+                    poolContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+                    await syncOnChainData();
+                } else {
+                    showToast('Wallet connected. Set CONTRACT_ADDRESS to sync pool data.');
+                }
+            }
+
+            // View toggle
+            const appShell = document.getElementById('app-shell');
+            const viewMobileBtn = document.getElementById('view-mobile-btn');
+            const viewFullBtn = document.getElementById('view-full-btn');
+            viewMobileBtn?.addEventListener('click', () => {
+                appShell.classList.remove('full-width');
+                viewMobileBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition';
+                viewFullBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition';
+            });
+            viewFullBtn?.addEventListener('click', () => {
+                appShell.classList.add('full-width');
+                viewFullBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition';
+                viewMobileBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition';
+            });
+
+            // Language menu
+            const langBtn = document.getElementById('lang-btn');
+            const langMenu = document.getElementById('lang-menu');
+            const currentLang = document.getElementById('current-lang');
+            langBtn.addEventListener('click', () => langMenu.classList.toggle('hidden'));
+            document.querySelectorAll('.lang-option').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    currentLang.textContent = btn.dataset.lang;
+                    langMenu.classList.add('hidden');
+                    showToast(`Language set to ${btn.dataset.lang}`);
+                });
+            });
+
+            // Wallet & Actions
+            document.getElementById('connect-wallet-btn').addEventListener('click', () => {
+                connectWallet().catch((e) => showToast(e.shortMessage || e.message));
+            });
+
+            document.getElementById('quick-withdraw-btn').addEventListener('click', async () => {
+                const val = parseFloat(document.getElementById('eth-input').value) || userState.exchangeableEth;
+                if (val <= 0 || userState.exchangeableEth <= 0) {
+                    return showToast('Your balance is 0.0000 ETH');
+                }
+                if (!poolContract) return showToast('Connect wallet and set CONTRACT_ADDRESS first.');
+                try {
+                    const tx = await poolContract.withdraw(ethers.parseEther(val.toString()));
+                    showToast('Confirming withdrawal...');
+                    await tx.wait();
+                    appendActivity('Withdraw', `-${val.toFixed(4)} ETH`, 'Confirmed');
+                    await syncOnChainData();
+                    showToast('Withdrawal confirmed.');
+                } catch (e) {
+                    showToast(e.shortMessage || e.message);
+                }
+            });
+
+            document.getElementById('quick-exchange-btn').addEventListener('click', () => {
+                document.getElementById('exchange-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                document.getElementById('eth-input')?.focus();
+            });
+
+            document.getElementById('copy-link-btn').addEventListener('click', () => copyText(window.location.href, 'Link copied!'));
+
+            const inviteModal = document.getElementById('invite-modal');
+            document.getElementById('invite-btn').addEventListener('click', () => inviteModal.classList.remove('hidden'));
+            document.getElementById('close-modal-btn').addEventListener('click', () => inviteModal.classList.add('hidden'));
+            document.getElementById('modal-backdrop').addEventListener('click', () => inviteModal.classList.add('hidden'));
+            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(document.getElementById('referral-link').value, 'Referral link copied!'));
+
+            // Tabs
+            const tabPool = document.getElementById('tab-pool');
+            const tabAccount = document.getElementById('tab-account');
+            const viewPool = document.getElementById('view-pool');
+            const viewAccount = document.getElementById('view-account');
+            tabPool.addEventListener('click', () => {
+                tabPool.classList.add('active');
+                tabAccount.classList.remove('active');
+                viewPool.classList.remove('hidden');
+                viewAccount.classList.add('hidden');
+            });
+            tabAccount.addEventListener('click', () => {
+                tabAccount.classList.add('active');
+                tabPool.classList.remove('active');
+                viewAccount.classList.remove('hidden');
+                viewPool.classList.add('hidden');
+            });
+
+            // Calculator & Join Pool
+            const ethInput = document.getElementById('eth-input');
+            const usdtOutput = document.getElementById('usdt-output');
+            function updateExchange() {
+                const amount = parseFloat(ethInput.value);
+                if (isNaN(amount) || amount <= 0) return (usdtOutput.textContent = '0.00 USDT');
+                usdtOutput.textContent = (amount * ETH_RATE).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USDT';
+            }
+            ethInput.addEventListener('input', updateExchange);
+            document.getElementById('max-eth-btn').addEventListener('click', () => {
+                ethInput.value = userState.exchangeableEth.toFixed(4);
+                updateExchange();
+            });
+
+            document.getElementById('join-pool-btn').addEventListener('click', async () => {
+                const val = parseFloat(ethInput.value) || 0;
+                if (val <= 0) return showToast('Please enter a valid ETH amount');
+                if (!poolContract) return showToast('Connect wallet and set CONTRACT_ADDRESS first.');
+                try {
+                    const tx = await poolContract.joinPool({ value: ethers.parseEther(val.toString()) });
+                    showToast('Joining pool...');
+                    await tx.wait();
+                    appendActivity('Join Pool', `+${val.toFixed(4)} ETH`, 'Confirmed');
+                    await syncOnChainData();
+                    showToast('Joined pool on-chain.');
+                } catch (e) {
+                    showToast(e.shortMessage || e.message);
+                }
+            });
+
+            document.getElementById('redeem-btn').addEventListener('click', () => {
+                const val = parseFloat(ethInput.value) || 0;
+                if (val <= 0) return showToast('Please enter a valid ETH amount');
+                if (val > userState.exchangeableEth) return showToast('Insufficient balance (0.0000 ETH)');
+                showToast(`Preview quote: ${val.toFixed(4)} ETH (wire a swap contract for real USDT)`);
+            });
+
+            if (window.ethereum) {
+                window.ethereum.on('accountsChanged', () => window.location.reload());
+                window.ethereum.on('chainChanged', () => window.location.reload());
+            }
+        })();
+    </script>
+</body>
+</html>
