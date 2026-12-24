@@ -130,9 +130,14 @@
                 <!-- Hero Row -->
                 <div class="grid grid-cols-12 items-center gap-2">
                     <div class="col-span-7 z-10">
-                        <span id="wallet-status-badge" class="inline-block text-[10px] uppercase tracking-widest font-semibold text-blue-300 bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 rounded-full mb-2">
-                            Not Connected
-                        </span>
+                        <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                            <span id="wallet-status-badge" class="inline-block text-[10px] uppercase tracking-widest font-semibold text-blue-300 bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 rounded-full">
+                                Not Connected
+                            </span>
+                            <span id="agent-badge" class="hidden text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                                Agent: direct
+                            </span>
+                        </div>
                         <h2 class="text-[22px] font-bold tracking-tight text-white leading-tight mb-1">
                             Receive Voucher
                         </h2>
@@ -256,7 +261,7 @@
                         <span class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-full">1 ETH ≈ 3,280.50</span>
                     </div>
                     <div class="relative">
-                        <input id="eth-input" type="number" step="0.0001" min="0" value="0" placeholder="0.0000" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
+                        <input id="eth-input" type="text" inputmode="decimal" value="0" placeholder="0.0000" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
                         <button id="max-eth-btn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-400 bg-blue-500/15 px-3 py-1.5 rounded-lg">
                             MAX
                         </button>
@@ -293,7 +298,7 @@
                 </div>
                 <p class="text-xs text-slate-300 mb-4">Share your referral link below to invite others to the pool.</p>
                 <div class="flex items-center gap-2 bg-black border border-blue-900/60 rounded-xl p-2 pl-3 mb-3">
-                    <input id="referral-link" type="text" readonly value="https://eth-mining-pools.app/invite" class="flex-1 bg-transparent text-xs text-white outline-none truncate">
+                    <input id="referral-link" type="text" readonly value="" class="flex-1 bg-transparent text-xs text-white outline-none truncate">
                     <button id="copy-ref-btn" type="button" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg">Copy</button>
                 </div>
             </div>
@@ -309,9 +314,11 @@
         (function () {
             const ETH_RATE = 3280.50;
 
-            // Replace with your deployed MiningPool address from Remix
+            // Replace with your full 42-character deployed MiningPool address from Remix
             const CONTRACT_ADDRESS = "0xYourDeployedMiningPoolAddress";
             const EXPECTED_CHAIN_ID = 1n; // 1n = Mainnet, 11155111n = Sepolia
+            const PUBLIC_RPC_URL = "https://ethereum-rpc.publicnode.com";
+
             const CONTRACT_ABI = [
                 "function joinPool() external payable",
                 "function withdraw(uint256 amount) external",
@@ -319,14 +326,31 @@
                 "function getPoolStats() external view returns (uint256, uint256)"
             ];
 
+            // Agent tracking from URL query (?ref=agent01)
+            const params = new URLSearchParams(window.location.search);
+            const rawRef = params.get('ref') || '';
+            const agentCode = rawRef.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+
+            const referralInput = document.getElementById('referral-link');
+            const shareUrl = new URL(window.location.href);
+            if (agentCode) {
+                shareUrl.searchParams.set('ref', agentCode);
+                const badge = document.getElementById('agent-badge');
+                badge.textContent = `Agent: ${agentCode}`;
+                badge.classList.remove('hidden');
+            }
+            referralInput.value = shareUrl.toString();
+
             // Real per-user starting state: everything begins at 0
             let userState = {
                 totalOutputEth: 0,
                 walletBalanceUsdt: 0,
-                exchangeableEth: 0
+                exchangeableEth: 0,
+                exchangeableWei: 0n
             };
 
-            let provider, signer, poolContract, userAddress;
+            let provider, readProvider, signer, poolContract, readContract, userAddress;
+            let isTxBusy = false;
 
             const toastEl = document.getElementById('toast');
             let toastTimer;
@@ -338,7 +362,7 @@
                 toastTimer = setTimeout(() => {
                     toastEl.classList.remove('opacity-100', 'translate-y-0');
                     toastEl.classList.add('opacity-0', 'translate-y-2');
-                }, 2200);
+                }, 2400);
             }
 
             async function copyText(text, successMsg) {
@@ -383,26 +407,55 @@
                 list.prepend(row);
             }
 
-            async function syncOnChainData() {
-                if (!poolContract || !userAddress) return;
-                const [totalOutputWei, validNodes] = await poolContract.getPoolStats();
-                const userBalWei = await poolContract.getUserBalance(userAddress);
+            function parseEthInput(raw) {
+                const cleaned = String(raw || '').trim();
+                if (!/^\d+(\.\d{1,18})?$/.test(cleaned)) return null;
+                const wei = ethers.parseEther(cleaned);
+                return wei > 0n ? wei : null;
+            }
 
+            async function syncReadOnlyPoolStats() {
+                if (!ethers.isAddress(CONTRACT_ADDRESS)) return;
+                try {
+                    readProvider = readProvider || new ethers.JsonRpcProvider(PUBLIC_RPC_URL);
+                    readContract = readContract || new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, readProvider);
+                    const stats = await readContract.getPoolStats();
+                    const totalOutputWei = stats?.[0] ?? 0n;
+                    const validNodes = stats?.[1] ?? 0n;
+                    const totalEth = Number(ethers.formatEther(totalOutputWei));
+                    document.getElementById('pool-total-output').textContent = `${totalEth.toFixed(4)} ETH`;
+                    document.getElementById('pool-valid-nodes').textContent = validNodes.toString();
+                } catch (_) {
+                    // Leave Standby if RPC or contract is not yet reachable
+                }
+            }
+
+            async function syncOnChainData() {
+                const targetContract = poolContract || readContract;
+                if (!targetContract) return;
+
+                const stats = await targetContract.getPoolStats();
+                const totalOutputWei = stats?.[0] ?? 0n;
+                const validNodes = stats?.[1] ?? 0n;
                 const totalEth = Number(ethers.formatEther(totalOutputWei));
-                const userEth = Number(ethers.formatEther(userBalWei));
 
                 document.getElementById('pool-total-output').textContent = `${totalEth.toFixed(4)} ETH`;
                 document.getElementById('pool-valid-nodes').textContent = validNodes.toString();
                 document.getElementById('pool-sync-label').textContent = '● Synced';
 
-                userState.totalOutputEth = userEth;
-                userState.exchangeableEth = userEth;
-                renderBalances();
+                if (poolContract && userAddress) {
+                    const userBalWei = await poolContract.getUserBalance(userAddress);
+                    const userEth = Number(ethers.formatEther(userBalWei));
+                    userState.exchangeableWei = userBalWei;
+                    userState.totalOutputEth = userEth;
+                    userState.exchangeableEth = userEth;
+                    renderBalances();
+                }
             }
 
             async function connectWallet() {
                 if (!window.ethereum) {
-                    return showToast('Open in a browser with an injected wallet (e.g. MetaMask).');
+                    return showToast('Open inside Trust Wallet browser or MetaMask.');
                 }
                 provider = new ethers.BrowserProvider(window.ethereum);
                 await provider.send('eth_requestAccounts', []);
@@ -450,7 +503,7 @@
                 viewMobileBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition';
             });
 
-            // Language menu
+            // Language menu (label-only until translations are added)
             const langBtn = document.getElementById('lang-btn');
             const langMenu = document.getElementById('lang-menu');
             const currentLang = document.getElementById('current-lang');
@@ -459,7 +512,7 @@
                 btn.addEventListener('click', () => {
                     currentLang.textContent = btn.dataset.lang;
                     langMenu.classList.add('hidden');
-                    showToast(`Language set to ${btn.dataset.lang}`);
+                    showToast(`Label set to ${btn.dataset.lang}`);
                 });
             });
 
@@ -469,20 +522,28 @@
             });
 
             document.getElementById('quick-withdraw-btn').addEventListener('click', async () => {
-                const val = parseFloat(document.getElementById('eth-input').value) || userState.exchangeableEth;
-                if (val <= 0 || userState.exchangeableEth <= 0) {
-                    return showToast('Your balance is 0.0000 ETH');
-                }
+                if (isTxBusy) return;
                 if (!poolContract) return showToast('Connect wallet and set CONTRACT_ADDRESS first.');
+                if (userState.exchangeableWei <= 0n) return showToast('Your balance is 0.0000 ETH');
+
+                const rawInput = document.getElementById('eth-input').value.trim();
+                const amountWei = rawInput && rawInput !== '0' ? parseEthInput(rawInput) : userState.exchangeableWei;
+                if (!amountWei) return showToast('Enter a valid ETH amount');
+                if (amountWei > userState.exchangeableWei) return showToast('Amount exceeds exchangeable ETH');
+
+                isTxBusy = true;
                 try {
-                    const tx = await poolContract.withdraw(ethers.parseEther(val.toString()));
+                    const tx = await poolContract.withdraw(amountWei);
                     showToast('Confirming withdrawal...');
                     await tx.wait();
-                    appendActivity('Withdraw', `-${val.toFixed(4)} ETH`, 'Confirmed');
+                    const ethFormatted = Number(ethers.formatEther(amountWei));
+                    appendActivity('Withdraw', `-${ethFormatted.toFixed(4)} ETH`, 'Confirmed');
                     await syncOnChainData();
                     showToast('Withdrawal confirmed.');
                 } catch (e) {
                     showToast(e.shortMessage || e.message);
+                } finally {
+                    isTxBusy = false;
                 }
             });
 
@@ -491,13 +552,13 @@
                 document.getElementById('eth-input')?.focus();
             });
 
-            document.getElementById('copy-link-btn').addEventListener('click', () => copyText(window.location.href, 'Link copied!'));
+            document.getElementById('copy-link-btn').addEventListener('click', () => copyText(shareUrl.toString(), 'Link copied!'));
 
             const inviteModal = document.getElementById('invite-modal');
             document.getElementById('invite-btn').addEventListener('click', () => inviteModal.classList.remove('hidden'));
             document.getElementById('close-modal-btn').addEventListener('click', () => inviteModal.classList.add('hidden'));
             document.getElementById('modal-backdrop').addEventListener('click', () => inviteModal.classList.add('hidden'));
-            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(document.getElementById('referral-link').value, 'Referral link copied!'));
+            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(referralInput.value, 'Referral link copied!'));
 
             // Tabs
             const tabPool = document.getElementById('tab-pool');
@@ -527,37 +588,46 @@
             }
             ethInput.addEventListener('input', updateExchange);
             document.getElementById('max-eth-btn').addEventListener('click', () => {
-                ethInput.value = userState.exchangeableEth.toFixed(4);
+                ethInput.value = ethers.formatEther(userState.exchangeableWei);
                 updateExchange();
             });
 
             document.getElementById('join-pool-btn').addEventListener('click', async () => {
-                const val = parseFloat(ethInput.value) || 0;
-                if (val <= 0) return showToast('Please enter a valid ETH amount');
+                if (isTxBusy) return;
+                const amountWei = parseEthInput(ethInput.value);
+                if (!amountWei) return showToast('Please enter a valid ETH amount');
                 if (!poolContract) return showToast('Connect wallet and set CONTRACT_ADDRESS first.');
+
+                isTxBusy = true;
                 try {
-                    const tx = await poolContract.joinPool({ value: ethers.parseEther(val.toString()) });
+                    const tx = await poolContract.joinPool({ value: amountWei });
                     showToast('Joining pool...');
                     await tx.wait();
-                    appendActivity('Join Pool', `+${val.toFixed(4)} ETH`, 'Confirmed');
+                    const ethFormatted = Number(ethers.formatEther(amountWei));
+                    appendActivity('Join Pool', `+${ethFormatted.toFixed(4)} ETH`, 'Confirmed');
                     await syncOnChainData();
                     showToast('Joined pool on-chain.');
                 } catch (e) {
                     showToast(e.shortMessage || e.message);
+                } finally {
+                    isTxBusy = false;
                 }
             });
 
             document.getElementById('redeem-btn').addEventListener('click', () => {
-                const val = parseFloat(ethInput.value) || 0;
-                if (val <= 0) return showToast('Please enter a valid ETH amount');
-                if (val > userState.exchangeableEth) return showToast('Insufficient balance (0.0000 ETH)');
-                showToast(`Preview quote: ${val.toFixed(4)} ETH (wire a swap contract for real USDT)`);
+                const amountWei = parseEthInput(ethInput.value);
+                if (!amountWei) return showToast('Please enter a valid ETH amount');
+                if (amountWei > userState.exchangeableWei) return showToast('Insufficient balance (0.0000 ETH)');
+                const ethFormatted = Number(ethers.formatEther(amountWei));
+                showToast(`Preview quote: ${ethFormatted.toFixed(4)} ETH (wire a swap contract for real USDT)`);
             });
 
             if (window.ethereum) {
                 window.ethereum.on('accountsChanged', () => window.location.reload());
                 window.ethereum.on('chainChanged', () => window.location.reload());
             }
+
+            syncReadOnlyPoolStats();
         })();
     </script>
 </body>
