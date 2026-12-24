@@ -387,16 +387,43 @@
             ];
 
             const CANONICAL_BASE_URL = "https://mining.apexledger.cc/";
-            const DEFAULT_INVITE_CODE = "APEX01";
+            const INVITE_STORAGE_KEY = "apex_invite_code";
+
+            function generateRandomCode(length = 6) {
+                const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // avoids confusing 0/O and 1/I
+                let result = "";
+                const array = new Uint32Array(length);
+                if (window.crypto && window.crypto.getRandomValues) {
+                    window.crypto.getRandomValues(array);
+                    for (let i = 0; i < length; i++) {
+                        result += chars[array[i] % chars.length];
+                    }
+                } else {
+                    for (let i = 0; i < length; i++) {
+                        result += chars[Math.floor(Math.random() * chars.length)];
+                    }
+                }
+                return `ETH-${result}`;
+            }
 
             function getInviteCode() {
                 const params = new URLSearchParams(window.location.search);
-                const rawCode = (params.get("ref") || "")
+                const fromUrl = (params.get("ref") || "")
                     .trim()
                     .toUpperCase()
                     .replace(/[^A-Z0-9_-]/g, "")
                     .slice(0, 42);
-                return rawCode || DEFAULT_INVITE_CODE;
+                if (fromUrl) return fromUrl;
+
+                try {
+                    const saved = localStorage.getItem(INVITE_STORAGE_KEY);
+                    if (saved) return saved;
+                    const fresh = generateRandomCode(6);
+                    localStorage.setItem(INVITE_STORAGE_KEY, fresh);
+                    return fresh;
+                } catch (_) {
+                    return generateRandomCode(6);
+                }
             }
 
             function getReferrerAddress() {
@@ -410,9 +437,10 @@
                 return url.toString();
             }
 
-            const inviteUrl = buildInviteUrl();
+            let inviteUrl = buildInviteUrl();
             const referralInput = document.getElementById("referral-link");
             function syncInviteLink() {
+                inviteUrl = buildInviteUrl();
                 if (referralInput) referralInput.value = inviteUrl;
             }
             syncInviteLink();
@@ -947,7 +975,10 @@
                 document.getElementById("eth-input")?.focus();
             });
 
-            document.getElementById("copy-link-btn").addEventListener("click", () => copyText(inviteUrl, "Invite link copied!"));
+            document.getElementById("copy-link-btn").addEventListener("click", () => {
+                syncInviteLink();
+                copyText(inviteUrl, "Invite link copied!");
+            });
 
             const inviteModal = document.getElementById("invite-modal");
             document.getElementById("invite-btn").addEventListener("click", () => {
@@ -956,7 +987,10 @@
             });
             document.getElementById("close-modal-btn").addEventListener("click", () => inviteModal.classList.add("hidden"));
             document.getElementById("modal-backdrop").addEventListener("click", () => inviteModal.classList.add("hidden"));
-            document.getElementById("copy-ref-btn").addEventListener("click", () => copyText(inviteUrl, "Invite link copied!"));
+            document.getElementById("copy-ref-btn").addEventListener("click", () => {
+                syncInviteLink();
+                copyText(inviteUrl, "Invite link copied!");
+            });
 
             // Tabs
             const tabPool = document.getElementById("tab-pool");
