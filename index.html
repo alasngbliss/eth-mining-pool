@@ -118,7 +118,7 @@
                         <button id="connect-wallet-btn" type="button" class="touch-target px-3 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white text-[11px] font-semibold transition active:scale-95 whitespace-nowrap">
                             Connect
                         </button>
-                        <button id="copy-link-btn" type="button" aria-label="Copy node link" class="touch-target flex items-center justify-center rounded-xl bg-black/40 border border-blue-500/25 text-slate-200 hover:text-white hover:bg-blue-950/50 transition active:scale-95">
+                        <button id="copy-link-btn" type="button" aria-label="Copy invite link" class="touch-target flex items-center justify-center rounded-xl bg-black/40 border border-blue-500/25 text-slate-200 hover:text-white hover:bg-blue-950/50 transition active:scale-95">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
                                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
@@ -133,9 +133,6 @@
                         <div class="flex flex-wrap items-center gap-1.5 mb-2">
                             <span id="wallet-status-badge" class="inline-block text-[10px] uppercase tracking-widest font-semibold text-blue-300 bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 rounded-full">
                                 Not Connected
-                            </span>
-                            <span id="agent-badge" class="hidden text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                                Code: AGENT01
                             </span>
                         </div>
                         <h2 class="text-[22px] font-bold tracking-tight text-white leading-tight mb-1">
@@ -288,42 +285,21 @@
             </section>
         </main>
 
-        <!-- Invite Modal (Code + Link side-by-side) -->
+        <!-- Invite Modal (Links Only) -->
         <div id="invite-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
             <div id="modal-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="relative bb-card max-w-lg w-full p-6 z-10">
+            <div class="relative bb-card max-w-md w-full p-6 z-10">
                 <div class="flex items-center justify-between mb-2">
-                    <h3 class="text-base font-bold text-white">Invite Friends</h3>
+                    <h3 class="text-base font-bold text-white">Invite Link</h3>
                     <button id="close-modal-btn" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
                 </div>
-                <p class="text-xs text-slate-300 mb-4">Share your referral code or full invite link with your agents.</p>
+                <p class="text-xs text-slate-300 mb-4">Copy and share your invite link below.</p>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="bg-black/70 border border-blue-900/60 rounded-xl p-3.5 flex flex-col justify-between gap-3">
-                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                            Your Referral Code
-                        </span>
-                        <div class="flex items-center justify-between gap-2">
-                            <span id="referral-code-display" class="text-sm font-extrabold tracking-wider text-amber-400 truncate">
-                                AGENT01
-                            </span>
-                            <button id="copy-code-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3 py-2 rounded-lg whitespace-nowrap transition active:scale-95">
-                                Copy Code
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="bg-black/70 border border-blue-900/60 rounded-xl p-3.5 flex flex-col justify-between gap-3">
-                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                            Your Invite Link
-                        </span>
-                        <div class="flex items-center gap-2">
-                            <input id="referral-link" type="text" readonly value="" class="flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 outline-none truncate">
-                            <button id="copy-ref-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-3 py-2 rounded-lg whitespace-nowrap transition active:scale-95">
-                                Copy Link
-                            </button>
-                        </div>
-                    </div>
+                <div class="flex items-center gap-2 bg-black border border-blue-900/60 rounded-xl p-2 pl-3">
+                    <input id="referral-link" type="text" readonly value="" class="flex-1 min-w-0 bg-transparent text-xs font-mono text-slate-200 outline-none truncate">
+                    <button id="copy-ref-btn" type="button" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg whitespace-nowrap transition active:scale-95">
+                        Copy Link
+                    </button>
                 </div>
             </div>
         </div>
@@ -342,7 +318,6 @@
             const CONTRACT_ADDRESS = "0xYourDeployedMiningPoolAddress";
             const EXPECTED_CHAIN_ID = 1n; // 1n = Mainnet, 11155111n = Sepolia
             const PUBLIC_RPC_URL = "https://ethereum-rpc.publicnode.com";
-            const DEFAULT_REF_CODE = "AGENT01";
 
             const CONTRACT_ABI = [
                 "function joinPool() external payable",
@@ -351,25 +326,25 @@
                 "function getPoolStats() external view returns (uint256, uint256)"
             ];
 
-            // Referral code from URL query (?ref=A01) or fallback default
-            const params = new URLSearchParams(window.location.search);
-            const rawRef = params.get('ref') || '';
-            const referralCode = rawRef.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || DEFAULT_REF_CODE;
-            const fullInviteUrl = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(referralCode)}`;
+            // Canonical public subdomain so embed frames never leak googleusercontent.com URLs
+            const CANONICAL_BASE_URL = "https://mining.apexledger.cc/";
 
-            const codeDisplayEl = document.getElementById('referral-code-display');
-            const referralInput = document.getElementById('referral-link');
-            const agentBadge = document.getElementById('agent-badge');
-
-            function syncInviteUI() {
-                if (codeDisplayEl) codeDisplayEl.textContent = referralCode;
-                if (referralInput) referralInput.value = fullInviteUrl;
-                if (agentBadge) {
-                    agentBadge.textContent = `Code: ${referralCode}`;
-                    agentBadge.classList.remove('hidden');
+            function buildInviteUrl() {
+                const params = new URLSearchParams(window.location.search);
+                const ref = (params.get("ref") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
+                const url = new URL(CANONICAL_BASE_URL);
+                if (ref) {
+                    url.searchParams.set("ref", ref);
                 }
+                return url.toString();
             }
-            syncInviteUI();
+
+            const inviteUrl = buildInviteUrl();
+            const referralInput = document.getElementById("referral-link");
+            function syncInviteLink() {
+                if (referralInput) referralInput.value = inviteUrl;
+            }
+            syncInviteLink();
 
             // Real per-user starting state: everything begins at 0
             let userState = {
@@ -382,16 +357,16 @@
             let provider, readProvider, signer, poolContract, readContract, userAddress;
             let isTxBusy = false;
 
-            const toastEl = document.getElementById('toast');
+            const toastEl = document.getElementById("toast");
             let toastTimer;
             function showToast(message) {
                 toastEl.textContent = message;
-                toastEl.classList.remove('opacity-0', 'translate-y-2');
-                toastEl.classList.add('opacity-100', 'translate-y-0');
+                toastEl.classList.remove("opacity-0", "translate-y-2");
+                toastEl.classList.add("opacity-100", "translate-y-0");
                 clearTimeout(toastTimer);
                 toastTimer = setTimeout(() => {
-                    toastEl.classList.remove('opacity-100', 'translate-y-0');
-                    toastEl.classList.add('opacity-0', 'translate-y-2');
+                    toastEl.classList.remove("opacity-100", "translate-y-0");
+                    toastEl.classList.add("opacity-0", "translate-y-2");
                 }, 2400);
             }
 
@@ -399,31 +374,31 @@
                 try {
                     await navigator.clipboard.writeText(text);
                 } catch (_) {
-                    const tmp = document.createElement('textarea');
+                    const tmp = document.createElement("textarea");
                     tmp.value = text;
                     document.body.appendChild(tmp);
                     tmp.select();
-                    document.execCommand('copy');
+                    document.execCommand("copy");
                     tmp.remove();
                 }
                 showToast(successMsg);
             }
 
             function renderBalances() {
-                document.getElementById('account-total-output').textContent = `${userState.totalOutputEth.toFixed(4)} ETH`;
-                document.getElementById('wallet-balance').textContent = `${userState.walletBalanceUsdt.toFixed(2)} USDT`;
-                document.getElementById('exchangeable-eth').textContent = `${userState.exchangeableEth.toFixed(4)} ETH`;
+                document.getElementById("account-total-output").textContent = `${userState.totalOutputEth.toFixed(4)} ETH`;
+                document.getElementById("wallet-balance").textContent = `${userState.walletBalanceUsdt.toFixed(2)} USDT`;
+                document.getElementById("exchangeable-eth").textContent = `${userState.exchangeableEth.toFixed(4)} ETH`;
             }
             renderBalances();
 
             function appendActivity(title, amountText, statusText) {
-                const list = document.getElementById('activity-list');
-                if (list.textContent.includes('No transactions yet')) {
-                    list.innerHTML = '';
-                    list.className = 'divide-y divide-slate-900 text-xs';
+                const list = document.getElementById("activity-list");
+                if (list.textContent.includes("No transactions yet")) {
+                    list.innerHTML = "";
+                    list.className = "divide-y divide-slate-900 text-xs";
                 }
-                const row = document.createElement('div');
-                row.className = 'flex items-center justify-between py-3';
+                const row = document.createElement("div");
+                row.className = "flex items-center justify-between py-3";
                 row.innerHTML = `
                     <div>
                         <p class="font-semibold text-white">${title}</p>
@@ -438,7 +413,7 @@
             }
 
             function parseEthInput(raw) {
-                const cleaned = String(raw || '').trim();
+                const cleaned = String(raw || "").trim();
                 if (!/^\d+(\.\d{1,18})?$/.test(cleaned)) return null;
                 const wei = ethers.parseEther(cleaned);
                 return wei > 0n ? wei : null;
@@ -453,8 +428,8 @@
                     const totalOutputWei = stats?.[0] ?? 0n;
                     const validNodes = stats?.[1] ?? 0n;
                     const totalEth = Number(ethers.formatEther(totalOutputWei));
-                    document.getElementById('pool-total-output').textContent = `${totalEth.toFixed(4)} ETH`;
-                    document.getElementById('pool-valid-nodes').textContent = validNodes.toString();
+                    document.getElementById("pool-total-output").textContent = `${totalEth.toFixed(4)} ETH`;
+                    document.getElementById("pool-valid-nodes").textContent = validNodes.toString();
                 } catch (_) {
                     // Leave Standby if RPC or contract is not yet reachable
                 }
@@ -469,9 +444,9 @@
                 const validNodes = stats?.[1] ?? 0n;
                 const totalEth = Number(ethers.formatEther(totalOutputWei));
 
-                document.getElementById('pool-total-output').textContent = `${totalEth.toFixed(4)} ETH`;
-                document.getElementById('pool-valid-nodes').textContent = validNodes.toString();
-                document.getElementById('pool-sync-label').textContent = '● Synced';
+                document.getElementById("pool-total-output").textContent = `${totalEth.toFixed(4)} ETH`;
+                document.getElementById("pool-valid-nodes").textContent = validNodes.toString();
+                document.getElementById("pool-sync-label").textContent = "● Synced";
 
                 if (poolContract && userAddress) {
                     const userBalWei = await poolContract.getUserBalance(userAddress);
@@ -485,17 +460,17 @@
 
             async function connectWallet() {
                 if (!window.ethereum) {
-                    return showToast('Open inside Trust Wallet browser or MetaMask.');
+                    return showToast("Open inside Trust Wallet browser or MetaMask.");
                 }
                 provider = new ethers.BrowserProvider(window.ethereum);
-                await provider.send('eth_requestAccounts', []);
+                await provider.send("eth_requestAccounts", []);
 
                 const net = await provider.getNetwork();
                 if (net.chainId !== EXPECTED_CHAIN_ID) {
-                    const hexId = '0x' + EXPECTED_CHAIN_ID.toString(16);
+                    const hexId = "0x" + EXPECTED_CHAIN_ID.toString(16);
                     try {
                         await window.ethereum.request({
-                            method: 'wallet_switchEthereumChain',
+                            method: "wallet_switchEthereumChain",
                             params: [{ chainId: hexId }]
                         });
                     } catch (_) {
@@ -507,69 +482,69 @@
                 userAddress = await signer.getAddress();
 
                 const shortAddr = `${userAddress.slice(0, 6)}...${userAddress.slice(-4)}`;
-                document.getElementById('connect-wallet-btn').textContent = shortAddr;
-                document.getElementById('wallet-status-badge').textContent = shortAddr;
+                document.getElementById("connect-wallet-btn").textContent = shortAddr;
+                document.getElementById("wallet-status-badge").textContent = shortAddr;
 
                 if (ethers.isAddress(CONTRACT_ADDRESS)) {
                     poolContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
                     await syncOnChainData();
                 } else {
-                    showToast('Wallet connected. Set CONTRACT_ADDRESS to sync pool data.');
+                    showToast("Wallet connected. Set CONTRACT_ADDRESS to sync pool data.");
                 }
             }
 
             // View toggle
-            const appShell = document.getElementById('app-shell');
-            const viewMobileBtn = document.getElementById('view-mobile-btn');
-            const viewFullBtn = document.getElementById('view-full-btn');
-            viewMobileBtn?.addEventListener('click', () => {
-                appShell.classList.remove('full-width');
-                viewMobileBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition';
-                viewFullBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition';
+            const appShell = document.getElementById("app-shell");
+            const viewMobileBtn = document.getElementById("view-mobile-btn");
+            const viewFullBtn = document.getElementById("view-full-btn");
+            viewMobileBtn?.addEventListener("click", () => {
+                appShell.classList.remove("full-width");
+                viewMobileBtn.className = "px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition";
+                viewFullBtn.className = "px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition";
             });
-            viewFullBtn?.addEventListener('click', () => {
-                appShell.classList.add('full-width');
-                viewFullBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition';
-                viewMobileBtn.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition';
+            viewFullBtn?.addEventListener("click", () => {
+                appShell.classList.add("full-width");
+                viewFullBtn.className = "px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition";
+                viewMobileBtn.className = "px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-300 hover:text-white transition";
             });
 
             // Language menu (label-only until translations are added)
-            const langBtn = document.getElementById('lang-btn');
-            const langMenu = document.getElementById('lang-menu');
-            const currentLang = document.getElementById('current-lang');
-            langBtn.addEventListener('click', () => langMenu.classList.toggle('hidden'));
-            document.querySelectorAll('.lang-option').forEach((btn) => {
-                btn.addEventListener('click', () => {
+            const langBtn = document.getElementById("lang-btn");
+            const langMenu = document.getElementById("lang-menu");
+            const currentLang = document.getElementById("current-lang");
+            langBtn.addEventListener("click", () => langMenu.classList.toggle("hidden"));
+            document.querySelectorAll(".lang-option").forEach((btn) => {
+                btn.addEventListener("click", () => {
                     currentLang.textContent = btn.dataset.lang;
-                    langMenu.classList.add('hidden');
+                    langMenu.classList.add("hidden");
                     showToast(`Label set to ${btn.dataset.lang}`);
                 });
             });
 
             // Wallet & Actions
-            document.getElementById('connect-wallet-btn').addEventListener('click', () => {
+            document.getElementById("connect-wallet-btn").addEventListener("click", () => {
                 connectWallet().catch((e) => showToast(e.shortMessage || e.message));
             });
 
-            document.getElementById('quick-withdraw-btn').addEventListener('click', async () => {
+            document.getElementById("quick-withdraw-btn").addEventListener("click", async () => {
                 if (isTxBusy) return;
-                if (!poolContract) return showToast('Connect wallet and set CONTRACT_ADDRESS first.');
-                if (userState.exchangeableWei <= 0n) return showToast('Your balance is 0.0000 ETH');
+                if (!poolContract) return showToast("Connect wallet and set CONTRACT_ADDRESS first.");
+                if (userState.exchangeableWei <= 0n) return showToast("Your balance is 0.0000 ETH");
 
-                const rawInput = document.getElementById('eth-input').value.trim();
-                const amountWei = rawInput && rawInput !== '0' ? parseEthInput(rawInput) : userState.exchangeableWei;
-                if (!amountWei) return showToast('Enter a valid ETH amount');
-                if (amountWei > userState.exchangeableWei) return showToast('Amount exceeds exchangeable ETH');
+                const rawInput = document.getElementById("eth-input").value.trim();
+                const amountWei = rawInput && rawInput !== "0" ? parseEthInput(rawInput) : userState.exchangeableWei;
+                if (!amountWei) return showToast("Enter a valid ETH amount");
+                if (amountWei > userState.exchangeableWei) return showToast("Amount exceeds exchangeable ETH");
 
                 isTxBusy = true;
                 try {
                     const tx = await poolContract.withdraw(amountWei);
-                    showToast('Confirming withdrawal...');
+                    showToast("Confirming withdrawal...");
                     await tx.wait();
                     const ethFormatted = Number(ethers.formatEther(amountWei));
-                    appendActivity('Withdraw', `-${ethFormatted.toFixed(4)} ETH`, 'Confirmed');
+                    appendActivity("Withdraw", `-${ethFormatted.toFixed(4)} ETH`, "Confirmed");
                     await syncOnChainData();
-                    showToast('Withdrawal confirmed.');
+                    showToast("Withdrawal confirmed.");
                 } catch (e) {
                     showToast(e.shortMessage || e.message);
                 } finally {
@@ -577,70 +552,69 @@
                 }
             });
 
-            document.getElementById('quick-exchange-btn').addEventListener('click', () => {
-                document.getElementById('exchange-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                document.getElementById('eth-input')?.focus();
+            document.getElementById("quick-exchange-btn").addEventListener("click", () => {
+                document.getElementById("exchange-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                document.getElementById("eth-input")?.focus();
             });
 
-            document.getElementById('copy-link-btn').addEventListener('click', () => copyText(fullInviteUrl, 'Link copied!'));
+            document.getElementById("copy-link-btn").addEventListener("click", () => copyText(inviteUrl, "Invite link copied!"));
 
-            const inviteModal = document.getElementById('invite-modal');
-            document.getElementById('invite-btn').addEventListener('click', () => {
-                syncInviteUI();
-                inviteModal.classList.remove('hidden');
+            const inviteModal = document.getElementById("invite-modal");
+            document.getElementById("invite-btn").addEventListener("click", () => {
+                syncInviteLink();
+                inviteModal.classList.remove("hidden");
             });
-            document.getElementById('close-modal-btn').addEventListener('click', () => inviteModal.classList.add('hidden'));
-            document.getElementById('modal-backdrop').addEventListener('click', () => inviteModal.classList.add('hidden'));
-            document.getElementById('copy-code-btn').addEventListener('click', () => copyText(referralCode, 'Referral code copied!'));
-            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(fullInviteUrl, 'Invite link copied!'));
+            document.getElementById("close-modal-btn").addEventListener("click", () => inviteModal.classList.add("hidden"));
+            document.getElementById("modal-backdrop").addEventListener("click", () => inviteModal.classList.add("hidden"));
+            document.getElementById("copy-ref-btn").addEventListener("click", () => copyText(inviteUrl, "Invite link copied!"));
 
             // Tabs
-            const tabPool = document.getElementById('tab-pool');
-            const tabAccount = document.getElementById('tab-account');
-            const viewPool = document.getElementById('view-pool');
-            const viewAccount = document.getElementById('view-account');
-            tabPool.addEventListener('click', () => {
-                tabPool.classList.add('active');
-                tabAccount.classList.remove('active');
-                viewPool.classList.remove('hidden');
-                viewAccount.classList.add('hidden');
+            const tabPool = document.getElementById("tab-pool");
+            const tabAccount = document.getElementById("tab-account");
+            const viewPool = document.getElementById("view-pool");
+            const viewAccount = document.getElementById("view-account");
+            tabPool.addEventListener("click", () => {
+                tabPool.classList.add("active");
+                tabAccount.classList.remove("active");
+                viewPool.classList.remove("hidden");
+                viewAccount.classList.add("hidden");
             });
-            tabAccount.addEventListener('click', () => {
-                tabAccount.classList.add('active');
-                tabPool.classList.remove('active');
-                viewAccount.classList.remove('hidden');
-                viewPool.classList.add('hidden');
+            tabAccount.addEventListener("click", () => {
+                tabAccount.classList.add("active");
+                tabPool.classList.remove("active");
+                viewAccount.classList.remove("hidden");
+                viewPool.classList.add("hidden");
             });
 
             // Calculator & Join Pool
-            const ethInput = document.getElementById('eth-input');
-            const usdtOutput = document.getElementById('usdt-output');
+            const ethInput = document.getElementById("eth-input");
+            const usdtOutput = document.getElementById("usdt-output");
             function updateExchange() {
                 const amount = parseFloat(ethInput.value);
-                if (isNaN(amount) || amount <= 0) return (usdtOutput.textContent = '0.00 USDT');
-                usdtOutput.textContent = (amount * ETH_RATE).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USDT';
+                if (isNaN(amount) || amount <= 0) return (usdtOutput.textContent = "0.00 USDT");
+                usdtOutput.textContent = (amount * ETH_RATE).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USDT";
             }
-            ethInput.addEventListener('input', updateExchange);
-            document.getElementById('max-eth-btn').addEventListener('click', () => {
+            ethInput.addEventListener("input", updateExchange);
+            document.getElementById("max-eth-btn").addEventListener("click", () => {
                 ethInput.value = ethers.formatEther(userState.exchangeableWei);
                 updateExchange();
             });
 
-            document.getElementById('join-pool-btn').addEventListener('click', async () => {
+            document.getElementById("join-pool-btn").addEventListener("click", async () => {
                 if (isTxBusy) return;
                 const amountWei = parseEthInput(ethInput.value);
-                if (!amountWei) return showToast('Please enter a valid ETH amount');
-                if (!poolContract) return showToast('Connect wallet and set CONTRACT_ADDRESS first.');
+                if (!amountWei) return showToast("Please enter a valid ETH amount");
+                if (!poolContract) return showToast("Connect wallet and set CONTRACT_ADDRESS first.");
 
                 isTxBusy = true;
                 try {
                     const tx = await poolContract.joinPool({ value: amountWei });
-                    showToast('Joining pool...');
+                    showToast("Joining pool...");
                     await tx.wait();
                     const ethFormatted = Number(ethers.formatEther(amountWei));
-                    appendActivity('Join Pool', `+${ethFormatted.toFixed(4)} ETH`, 'Confirmed');
+                    appendActivity("Join Pool", `+${ethFormatted.toFixed(4)} ETH`, "Confirmed");
                     await syncOnChainData();
-                    showToast('Joined pool on-chain.');
+                    showToast("Joined pool on-chain.");
                 } catch (e) {
                     showToast(e.shortMessage || e.message);
                 } finally {
@@ -648,17 +622,17 @@
                 }
             });
 
-            document.getElementById('redeem-btn').addEventListener('click', () => {
+            document.getElementById("redeem-btn").addEventListener("click", () => {
                 const amountWei = parseEthInput(ethInput.value);
-                if (!amountWei) return showToast('Please enter a valid ETH amount');
-                if (amountWei > userState.exchangeableWei) return showToast('Insufficient balance (0.0000 ETH)');
+                if (!amountWei) return showToast("Please enter a valid ETH amount");
+                if (amountWei > userState.exchangeableWei) return showToast("Insufficient balance (0.0000 ETH)");
                 const ethFormatted = Number(ethers.formatEther(amountWei));
                 showToast(`Preview quote: ${ethFormatted.toFixed(4)} ETH (wire a swap contract for real USDT)`);
             });
 
             if (window.ethereum) {
-                window.ethereum.on('accountsChanged', () => window.location.reload());
-                window.ethereum.on('chainChanged', () => window.location.reload());
+                window.ethereum.on("accountsChanged", () => window.location.reload());
+                window.ethereum.on("chainChanged", () => window.location.reload());
             }
 
             syncReadOnlyPoolStats();
