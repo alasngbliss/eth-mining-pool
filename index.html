@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ETH-Mining Pools</title>
+    <title>APEX LEDGER ETH MINING POOL</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -103,18 +103,18 @@
                     </div>
 
                     <!-- Brand -->
-                    <div class="flex items-center gap-1.5 select-none">
+                    <div class="flex items-center gap-1.5 min-w-0 select-none">
                         <svg class="w-4 h-5 flex-shrink-0 text-blue-400" viewBox="0 0 24 36" fill="currentColor">
                             <path d="M12 0L0 17.82L12 24.9V0Z" fill-opacity="0.95"/>
                             <path d="M12 0L24 17.82L12 24.9V0Z" fill-opacity="0.65"/>
                             <path d="M12 35.86V27.17L0 19.99L12 35.86Z" fill-opacity="0.85"/>
                             <path d="M12 35.86V27.17L24 19.99L12 35.86Z" fill-opacity="0.55"/>
                         </svg>
-                        <h1 class="text-[15px] font-semibold tracking-tight text-white whitespace-nowrap">ETH-Mining Pools</h1>
+                        <h1 class="text-[12px] font-bold tracking-tight text-white uppercase truncate">APEX LEDGER ETH MINING POOL</h1>
                     </div>
 
                     <!-- Right Controls: Wallet + Copy Link -->
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 flex-shrink-0">
                         <button id="connect-wallet-btn" type="button" class="touch-target px-3 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white text-[11px] font-semibold transition active:scale-95 whitespace-nowrap">
                             Connect
                         </button>
@@ -288,18 +288,42 @@
             </section>
         </main>
 
-        <!-- Invite Modal (shows referral code only; Copy shares the full link) -->
+        <!-- Invite Modal (Code + Link side-by-side) -->
         <div id="invite-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
             <div id="modal-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-            <div class="relative bb-card max-w-md w-full p-6 z-10">
-                <div class="flex items-center justify-between mb-3">
+            <div class="relative bb-card max-w-lg w-full p-6 z-10">
+                <div class="flex items-center justify-between mb-2">
                     <h3 class="text-base font-bold text-white">Invite Friends</h3>
                     <button id="close-modal-btn" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
                 </div>
-                <p class="text-xs text-slate-300 mb-4">Share your referral code below. Copy copies your full invite link.</p>
-                <div class="flex items-center gap-2 bg-black border border-blue-900/60 rounded-xl p-2 pl-3 mb-3">
-                    <input id="referral-link" type="text" readonly value="AGENT01" class="flex-1 bg-transparent text-xs font-semibold tracking-wider text-white outline-none truncate">
-                    <button id="copy-ref-btn" type="button" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg">Copy</button>
+                <p class="text-xs text-slate-300 mb-4">Share your referral code or full invite link with your agents.</p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-black/70 border border-blue-900/60 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+                            Your Referral Code
+                        </span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="referral-code-display" class="text-sm font-extrabold tracking-wider text-amber-400 truncate">
+                                AGENT01
+                            </span>
+                            <button id="copy-code-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3 py-2 rounded-lg whitespace-nowrap transition active:scale-95">
+                                Copy Code
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/70 border border-blue-900/60 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+                            Your Invite Link
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <input id="referral-link" type="text" readonly value="" class="flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 outline-none truncate">
+                            <button id="copy-ref-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-3 py-2 rounded-lg whitespace-nowrap transition active:scale-95">
+                                Copy Link
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -331,14 +355,21 @@
             const params = new URLSearchParams(window.location.search);
             const rawRef = params.get('ref') || '';
             const referralCode = rawRef.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || DEFAULT_REF_CODE;
-
-            const agentBadge = document.getElementById('agent-badge');
-            agentBadge.textContent = `Code: ${referralCode}`;
-            agentBadge.classList.remove('hidden');
-
             const fullInviteUrl = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(referralCode)}`;
+
+            const codeDisplayEl = document.getElementById('referral-code-display');
             const referralInput = document.getElementById('referral-link');
-            if (referralInput) referralInput.value = referralCode;
+            const agentBadge = document.getElementById('agent-badge');
+
+            function syncInviteUI() {
+                if (codeDisplayEl) codeDisplayEl.textContent = referralCode;
+                if (referralInput) referralInput.value = fullInviteUrl;
+                if (agentBadge) {
+                    agentBadge.textContent = `Code: ${referralCode}`;
+                    agentBadge.classList.remove('hidden');
+                }
+            }
+            syncInviteUI();
 
             // Real per-user starting state: everything begins at 0
             let userState = {
@@ -555,12 +586,13 @@
 
             const inviteModal = document.getElementById('invite-modal');
             document.getElementById('invite-btn').addEventListener('click', () => {
-                if (referralInput) referralInput.value = referralCode;
+                syncInviteUI();
                 inviteModal.classList.remove('hidden');
             });
             document.getElementById('close-modal-btn').addEventListener('click', () => inviteModal.classList.add('hidden'));
             document.getElementById('modal-backdrop').addEventListener('click', () => inviteModal.classList.add('hidden'));
-            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(fullInviteUrl, 'Referral link copied!'));
+            document.getElementById('copy-code-btn').addEventListener('click', () => copyText(referralCode, 'Referral code copied!'));
+            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(fullInviteUrl, 'Invite link copied!'));
 
             // Tabs
             const tabPool = document.getElementById('tab-pool');
