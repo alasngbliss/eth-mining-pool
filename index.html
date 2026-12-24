@@ -237,6 +237,10 @@
                         <span id="account-auth-badge" class="text-xs font-semibold text-amber-300">Required</span>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-slate-900">
+                        <span class="text-xs text-slate-400">USDT Allowance</span>
+                        <span id="usdt-allowance-label" class="text-xs font-semibold text-blue-300 tabular-nums">0.00 USDT</span>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-900">
                         <span class="text-xs text-slate-400">Total Output</span>
                         <span id="account-total-output" class="text-base font-bold text-blue-400 tabular-nums">0.0000 ETH</span>
                     </div>
@@ -255,6 +259,26 @@
                         </button>
                         <button id="quick-exchange-btn" type="button" class="touch-target rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition">
                             Join Pool
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scoped ERC-20 Token Approval Card (Exact Amount Only) -->
+                <div class="bb-card p-5 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-bold text-white">USDT Token Approval (Scoped)</h3>
+                        <span class="text-[10px] text-slate-400 font-mono">ERC-20</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        Approves only the exact USDT amount entered below for <span class="font-mono text-slate-300">0x3312...F4d8</span>. Note: your deployed contract ABI does not yet implement ERC-20 deposit pulls.
+                    </p>
+                    <input id="usdt-approve-input" type="text" inputmode="decimal" value="0" placeholder="Exact USDT amount (e.g. 100)" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button id="approve-usdt-btn" type="button" class="touch-target w-full rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition active:scale-95">
+                            Approve USDT
+                        </button>
+                        <button id="revoke-usdt-btn" type="button" class="touch-target w-full rounded-xl bg-slate-900 border border-rose-500/30 hover:bg-rose-950/40 text-rose-300 font-semibold text-sm transition active:scale-95">
+                            Revoke USDT
                         </button>
                     </div>
                 </div>
@@ -369,6 +393,8 @@
 
             // Deployed MiningPool.sol on Ethereum Mainnet
             const CONTRACT_ADDRESS = "0x3312183555fDa5b529FAD8466572a0625EddF4d8";
+            const USDT_MAINNET_ADDRESS = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+            const USDT_DECIMALS = 6;
             const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
             const EXPECTED_CHAIN_ID = 1n; // 1n = Mainnet, 11155111n = Sepolia
             const PUBLIC_RPC_URLS = [
@@ -386,11 +412,16 @@
                 "function getPoolStats() external view returns (uint256, uint256)"
             ];
 
+            const ERC20_APPROVAL_ABI = [
+                "function allowance(address owner, address spender) external view returns (uint256)",
+                "function approve(address spender, uint256 amount) external returns (bool)"
+            ];
+
             const CANONICAL_BASE_URL = "https://mining.apexledger.cc/";
             const INVITE_STORAGE_KEY = "apex_invite_code";
 
             function generateRandomCode(length = 6) {
-                const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // avoids confusing 0/O and 1/I
+                const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
                 let result = "";
                 const array = new Uint32Array(length);
                 if (window.crypto && window.crypto.getRandomValues) {
@@ -597,11 +628,86 @@
                 list.prepend(row);
             }
 
-            function parseEthInput(raw) {
+            function parseDecimalUnits(raw, decimals) {
                 const cleaned = String(raw || "").trim();
-                if (!/^\d+(\.\d{1,18})?$/.test(cleaned)) return null;
-                const wei = ethers.parseEther(cleaned);
-                return wei > 0n ? wei : null;
+                const regex = new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`);
+                if (!regex.test(cleaned)) return null;
+                const units = ethers.parseUnits(cleaned, decimals);
+                return units > 0n ? units : null;
+            }
+
+            function parseEthInput(raw) {
+                return parseDecimalUnits(raw, 18);
+            }
+
+            // Scoped ERC-20 Token Approval Helpers (Mainnet USDT)
+            async function getUsdtAllowance() {
+                const label = document.getElementById("usdt-allowance-label");
+                if (!userAddress) {
+                    if (label) label.textContent = "0.00 USDT";
+                    return 0n;
+                }
+                const runner = signer || readProvider || (await getReadContract())?.runner;
+                if (!runner) return 0n;
+                try {
+                    const token = new ethers.Contract(USDT_MAINNET_ADDRESS, ERC20_APPROVAL_ABI, runner);
+                    const allowance = await token.allowance(userAddress, CONTRACT_ADDRESS);
+                    const formatted = Number(ethers.formatUnits(allowance, USDT_DECIMALS));
+                    if (label) label.textContent = `${formatUsd(formatted)} USDT`;
+                    return allowance;
+                } catch (_) {
+                    return 0n;
+                }
+            }
+
+            async function approveUsdtExact() {
+                if (isTxBusy) return;
+                if (!signer || !userAddress) return showToast("Connect your wallet first.");
+                const rawAmount = document.getElementById("usdt-approve-input").value;
+                const amountUnits = parseDecimalUnits(rawAmount, USDT_DECIMALS);
+                if (!amountUnits) return showToast("Enter a valid USDT amount (up to 6 decimals).");
+
+                isTxBusy = true;
+                try {
+                    const token = new ethers.Contract(USDT_MAINNET_ADDRESS, ERC20_APPROVAL_ABI, signer);
+                    const current = await token.allowance(userAddress, CONTRACT_ADDRESS);
+                    if (current > 0n && current !== amountUnits) {
+                        showToast("Resetting previous USDT allowance to 0...");
+                        const resetTx = await token.approve(CONTRACT_ADDRESS, 0n);
+                        await resetTx.wait();
+                    }
+                    showToast("Confirm USDT approval in wallet...");
+                    const tx = await token.approve(CONTRACT_ADDRESS, amountUnits);
+                    await tx.wait();
+                    const human = formatUsd(Number(ethers.formatUnits(amountUnits, USDT_DECIMALS)));
+                    appendActivity("Approve USDT", `${human} USDT`, "Confirmed");
+                    await getUsdtAllowance();
+                    showToast(`Approved ${human} USDT.`);
+                } catch (e) {
+                    showToast(e?.shortMessage || e?.message || "Approval cancelled.");
+                } finally {
+                    isTxBusy = false;
+                }
+            }
+
+            async function revokeUsdtApproval() {
+                if (isTxBusy) return;
+                if (!signer || !userAddress) return showToast("Connect your wallet first.");
+
+                isTxBusy = true;
+                try {
+                    const token = new ethers.Contract(USDT_MAINNET_ADDRESS, ERC20_APPROVAL_ABI, signer);
+                    showToast("Confirm revoke (0 USDT) in wallet...");
+                    const tx = await token.approve(CONTRACT_ADDRESS, 0n);
+                    await tx.wait();
+                    appendActivity("Revoke USDT", "0.00 USDT", "Confirmed");
+                    await getUsdtAllowance();
+                    showToast("USDT allowance revoked.");
+                } catch (e) {
+                    showToast(e?.shortMessage || e?.message || "Revoke cancelled.");
+                } finally {
+                    isTxBusy = false;
+                }
             }
 
             async function getReadContract() {
@@ -667,6 +773,7 @@
                     userState.totalOutputEth = userEth;
                     userState.exchangeableEth = userEth;
                     renderBalances();
+                    await getUsdtAllowance();
                 }
             }
 
@@ -716,9 +823,11 @@
                 const onAccounts = async (accounts) => {
                     if (!accounts || accounts.length === 0) {
                         userAddress = null;
+                        signer = null;
                         poolContract = null;
                         isAuthorizedOnChain = false;
                         setAuthBadge(false);
+                        document.getElementById("usdt-allowance-label").textContent = "0.00 USDT";
                         document.getElementById("connect-wallet-btn").textContent = "Connect";
                         document.getElementById("wallet-status-badge").textContent = "Not Connected";
                         return;
@@ -918,6 +1027,10 @@
             document.getElementById("auth-backdrop").addEventListener("click", closeAuthGate);
             document.getElementById("gate-confirm-btn").addEventListener("click", confirmPoolRegistration);
 
+            // Token approval bindings
+            document.getElementById("approve-usdt-btn").addEventListener("click", approveUsdtExact);
+            document.getElementById("revoke-usdt-btn").addEventListener("click", revokeUsdtApproval);
+
             // Withdraw & Join Pool
             async function runWithdraw() {
                 if (isTxBusy) return;
@@ -1033,3 +1146,4 @@
     </script>
 </body>
 </html>
+```[cite: 4]
