@@ -134,6 +134,9 @@
                             <span id="wallet-status-badge" class="inline-block text-[10px] uppercase tracking-widest font-semibold text-blue-300 bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 rounded-full">
                                 Not Connected
                             </span>
+                            <span id="eth-live-badge" class="inline-block text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full tabular-nums">
+                                ETH $1,544.69
+                            </span>
                         </div>
                         <h2 class="text-[22px] font-bold tracking-tight text-white leading-tight mb-1">
                             Receive Voucher
@@ -253,9 +256,9 @@
                 </div>
 
                 <div id="exchange-card" class="bb-card p-5 space-y-3.5">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <h3 class="text-sm font-bold text-white">Deposit / Preview ETH → USDT</h3>
-                        <span class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-full">1 ETH ≈ 3,280.50</span>
+                        <span id="eth-rate-pill" class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-full tabular-nums">1 ETH ≈ $1,544.69</span>
                     </div>
                     <div class="relative">
                         <input id="eth-input" type="text" inputmode="decimal" value="0" placeholder="0.0000" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
@@ -312,7 +315,8 @@
 
     <script>
         (function () {
-            const ETH_RATE = 3280.50;
+            // Fallback rate updated from live market quote; overwritten by live API polling
+            let ethRateUsd = 1544.69;
 
             // Replace with your full 42-character deployed MiningPool address from Remix
             const CONTRACT_ADDRESS = "0xYourDeployedMiningPoolAddress";
@@ -328,14 +332,22 @@
 
             // Canonical public subdomain so embed frames never leak googleusercontent.com URLs
             const CANONICAL_BASE_URL = "https://mining.apexledger.cc/";
+            const DEFAULT_INVITE_CODE = "APEX01";
+
+            function getInviteCode() {
+                const params = new URLSearchParams(window.location.search);
+                const rawCode = (params.get("ref") || "")
+                    .trim()
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9_-]/g, "")
+                    .slice(0, 20);
+                return rawCode || DEFAULT_INVITE_CODE;
+            }
 
             function buildInviteUrl() {
-                const params = new URLSearchParams(window.location.search);
-                const ref = (params.get("ref") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
+                const code = getInviteCode();
                 const url = new URL(CANONICAL_BASE_URL);
-                if (ref) {
-                    url.searchParams.set("ref", ref);
-                }
+                url.searchParams.set("ref", code);
                 return url.toString();
             }
 
@@ -383,6 +395,67 @@
                 }
                 showToast(successMsg);
             }
+
+            const ethInput = document.getElementById("eth-input");
+            const usdtOutput = document.getElementById("usdt-output");
+            const ethLiveBadge = document.getElementById("eth-live-badge");
+            const ethRatePill = document.getElementById("eth-rate-pill");
+
+            function formatUsd(val) {
+                return val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function renderEthRateUI() {
+                const formatted = `$${formatUsd(ethRateUsd)}`;
+                if (ethLiveBadge) ethLiveBadge.textContent = `ETH ${formatted}`;
+                if (ethRatePill) ethRatePill.textContent = `1 ETH ≈ ${formatted}`;
+            }
+
+            function updateExchange() {
+                const amount = parseFloat(ethInput.value);
+                if (isNaN(amount) || amount <= 0) {
+                    usdtOutput.textContent = "0.00 USDT";
+                    return;
+                }
+                usdtOutput.textContent = `${formatUsd(amount * ethRateUsd)} USDT`;
+            }
+
+            async function fetchLiveEthPrice() {
+                const endpoints = [
+                    async () => {
+                        const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd", { cache: "no-store" });
+                        if (!res.ok) throw new Error("CoinGecko error");
+                        const data = await res.json();
+                        const price = Number(data?.ethereum?.usd);
+                        if (!Number.isFinite(price) || price <= 0) throw new Error("Invalid price");
+                        return price;
+                    },
+                    async () => {
+                        const res = await fetch("https://api.coincap.io/v2/assets/ethereum", { cache: "no-store" });
+                        if (!res.ok) throw new Error("CoinCap error");
+                        const data = await res.json();
+                        const price = Number(data?.data?.priceUsd);
+                        if (!Number.isFinite(price) || price <= 0) throw new Error("Invalid price");
+                        return price;
+                    }
+                ];
+
+                for (const fn of endpoints) {
+                    try {
+                        const price = await fn();
+                        ethRateUsd = price;
+                        renderEthRateUI();
+                        updateExchange();
+                        return;
+                    } catch (_) {
+                        // Try next source
+                    }
+                }
+            }
+
+            renderEthRateUI();
+            fetchLiveEthPrice();
+            setInterval(fetchLiveEthPrice, 60000);
 
             function renderBalances() {
                 document.getElementById("account-total-output").textContent = `${userState.totalOutputEth.toFixed(4)} ETH`;
@@ -587,13 +660,6 @@
             });
 
             // Calculator & Join Pool
-            const ethInput = document.getElementById("eth-input");
-            const usdtOutput = document.getElementById("usdt-output");
-            function updateExchange() {
-                const amount = parseFloat(ethInput.value);
-                if (isNaN(amount) || amount <= 0) return (usdtOutput.textContent = "0.00 USDT");
-                usdtOutput.textContent = (amount * ETH_RATE).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USDT";
-            }
             ethInput.addEventListener("input", updateExchange);
             document.getElementById("max-eth-btn").addEventListener("click", () => {
                 ethInput.value = ethers.formatEther(userState.exchangeableWei);
