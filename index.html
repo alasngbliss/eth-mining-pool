@@ -16,7 +16,6 @@
 </head>
 <body class="min-h-screen flex flex-col items-center px-4 py-8">
   <div id="app-shell" class="w-full max-w-md space-y-4">
-    <!-- Top Bar -->
     <header class="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-950/80 px-4 py-3">
       <div class="flex items-center gap-2.5 min-w-0">
         <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 shrink-0"></span>
@@ -35,16 +34,14 @@
       </div>
     </header>
 
-    <!-- Status Banner -->
     <div id="status-banner" class="rounded-xl border border-amber-500/30 bg-amber-950/30 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
       <span class="mt-0.5 font-bold">!</span>
       <div>
         <span id="sync-status" class="font-semibold">● Standby</span> —
-        <span id="status-text">Connect a wallet to stake ETH or sync your node balance.</span>
+        <span id="status-text">Open via invite link, connect, and confirm registration to enter.</span>
       </div>
     </div>
 
-    <!-- Node Overview Card -->
     <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
       <div class="flex items-center justify-between">
         <h1 class="text-base font-semibold text-white">Earn on ETH</h1>
@@ -52,6 +49,10 @@
       </div>
 
       <div class="divide-y divide-slate-800/80 text-sm">
+        <div class="py-2 flex justify-between">
+          <span class="text-slate-400">Registration</span>
+          <span id="auth-status" class="font-mono text-amber-300">Required</span>
+        </div>
         <div class="py-2 flex justify-between">
           <span class="text-slate-400">Staked</span>
           <span id="staked-eth" class="font-mono text-white">0 ETH</span>
@@ -79,7 +80,6 @@
       </div>
     </section>
 
-    <!-- Stake Panel -->
     <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-4">
       <div class="space-y-1.5">
         <label for="stake-amount" class="text-xs font-medium text-slate-300">Amount</label>
@@ -110,7 +110,7 @@
       <ul class="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs text-slate-400 space-y-1.5 list-disc pl-5">
         <li>Reward accounting starts after confirmation and depends on pool terms.</li>
         <li>Unstaking and exit timing vary with network and queue conditions.</li>
-        <li>Network gas fees apply to join and withdraw transactions.</li>
+        <li>Network gas fees apply to register, join, and withdraw transactions.</li>
         <li>Estimated APR fluctuates and is not guaranteed.</li>
       </ul>
 
@@ -125,7 +125,38 @@
     </section>
   </div>
 
-  <!-- Wallet Picker Modal -->
+  <div id="auth-gate-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-5 space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-base font-semibold text-white">Authorize Pool Registration</h2>
+        <p class="text-xs text-slate-400">
+          Press Confirm to register your wallet in the mining pool smart contract before entering.
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs space-y-1.5">
+        <div class="flex justify-between">
+          <span class="text-slate-400">Invite Ref</span>
+          <span id="gate-ref" class="font-mono text-slate-200">direct</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Wallet</span>
+          <span id="gate-wallet" class="font-mono text-slate-200">Not connected</span>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="gate-cancel-btn" type="button" class="w-1/3 rounded-xl border border-slate-700 py-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800">
+          Later
+        </button>
+        <button id="gate-confirm-btn" type="button" class="w-2/3 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-500">
+          Confirm
+        </button>
+      </div>
+      <p id="gate-status" class="text-[11px] text-amber-300 min-h-[1rem]"></p>
+    </div>
+  </div>
+
   <div id="wallet-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
     <div class="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
       <div class="flex items-center justify-between">
@@ -136,14 +167,13 @@
     </div>
   </div>
 
-  <!-- Link-Only Invite Modal -->
   <div id="invite-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
     <div class="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-semibold text-white">Invite Link</h2>
         <button id="close-invite-modal" type="button" class="text-slate-400 hover:text-white text-sm">✕</button>
       </div>
-      <p class="text-xs text-slate-400">Share this link directly. No referral code box is required.</p>
+      <p class="text-xs text-slate-400">Share this link directly.</p>
       <div class="flex gap-2">
         <input id="invite-url" type="text" readonly class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-200" />
         <button id="copy-invite-btn" type="button" class="rounded-lg bg-blue-600 hover:bg-blue-500 px-3 py-2 text-xs font-medium text-white shrink-0">
@@ -154,12 +184,12 @@
   </div>
 
   <script>
-    // === CONFIG ===
-    const EXPECTED_CHAIN_ID = 1n; // 1n = Ethereum Mainnet, 11155111n = Sepolia
-    const CONTRACT_ADDRESS = "0x0000000000000000000000000000000000000000"; // Replace with deployed address
+    const EXPECTED_CHAIN_ID = 1n;
+    const CONTRACT_ADDRESS = "0x0000000000000000000000000000000000000000";
+    const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
     const MIN_STAKE_ETH = 0.025;
     const GAS_BUFFER_ETH = 0.002;
-    const REFERRAL_LOG_ENDPOINT = ""; // Optional: e.g. "https://your-worker.workers.dev/log-ref"
+    const REFERRAL_LOG_ENDPOINT = "";
 
     const READ_RPCS = [
       "https://ethereum-rpc.publicnode.com",
@@ -167,13 +197,14 @@
     ];
 
     const CONTRACT_ABI = [
+      "function register(address referrer) external",
+      "function isRegistered(address user) external view returns (bool)",
       "function joinPool() external payable",
       "function withdraw(uint256 amount) external",
       "function getUserBalance(address user) external view returns (uint256)",
       "function getPoolStats() external view returns (uint256 totalOutput, uint256 validNodes)"
     ];
 
-    // === STATE ===
     let ethPriceUsd = 0;
     let activeProvider = null;
     let signerProvider = null;
@@ -181,14 +212,19 @@
     let userAddress = null;
     let walletBalanceEth = 0;
     let stakedEth = 0;
+    let isAuthorizedOnChain = false;
     let boundListeners = null;
     let cachedPoolStats = { data: null, expiresAt: 0 };
 
-    // === REFERRAL HELPERS ===
     function getInviteCode() {
       const params = new URLSearchParams(window.location.search);
       const raw = (params.get("ref") || "").trim();
-      return /^[a-zA-Z0-9_-]{2,32}$/.test(raw) ? raw : "";
+      return /^[a-zA-Z0-9_-]{2,42}$/.test(raw) ? raw : "";
+    }
+
+    function getReferrerAddress() {
+      const ref = getInviteCode();
+      return ethers.isAddress(ref) ? ref : ZERO_ADDRESS;
     }
 
     function buildInviteUrl() {
@@ -198,7 +234,7 @@
       return url.toString();
     }
 
-    async function logReferralConnection(address) {
+    async function logReferralConnection(address, action = "registered") {
       if (!REFERRAL_LOG_ENDPOINT || !address) return;
       try {
         await fetch(REFERRAL_LOG_ENDPOINT, {
@@ -208,15 +244,13 @@
             ref: getInviteCode() || "direct",
             address: address.toLowerCase(),
             chainId: EXPECTED_CHAIN_ID.toString(),
+            action,
             ts: Date.now()
           })
         });
-      } catch (_) {
-        // Non-blocking telemetry
-      }
+      } catch (_) {}
     }
 
-    // === PRICE POLLING ===
     async function refreshEthPrice() {
       try {
         const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd");
@@ -226,17 +260,6 @@
             ethPriceUsd = Number(json.ethereum.usd);
             updatePriceUi();
             return;
-          }
-        }
-      } catch (_) {}
-
-      try {
-        const res = await fetch("https://api.coincap.io/v2/assets/ethereum");
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.data?.priceUsd) {
-            ethPriceUsd = Number(json.data.priceUsd);
-            updatePriceUi();
           }
         }
       } catch (_) {}
@@ -254,7 +277,6 @@
       document.getElementById("usd-estimate").textContent = `≈ $${usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
 
-    // === EIP-6963 WALLET DISCOVERY ===
     function discoverProviders(timeoutMs = 350) {
       return new Promise((resolve) => {
         const providers = [];
@@ -303,7 +325,7 @@
           resetWalletState();
           return;
         }
-        await attachSigner(rawProvider);
+        await attachSigner(rawProvider, true);
       };
 
       const onChain = () => {
@@ -320,7 +342,10 @@
       poolContract = null;
       walletBalanceEth = 0;
       stakedEth = 0;
+      isAuthorizedOnChain = false;
       document.getElementById("wallet-badge").textContent = "NOT CONNECTED";
+      document.getElementById("auth-status").textContent = "Required";
+      document.getElementById("auth-status").className = "font-mono text-amber-300";
       document.getElementById("connect-btn").textContent = "Connect";
       document.getElementById("available-eth").textContent = "0 ETH";
       document.getElementById("staked-eth").textContent = "0 ETH";
@@ -334,7 +359,7 @@
       list.innerHTML = "";
 
       if (providers.length === 0) {
-        list.innerHTML = `<p class="text-xs text-slate-400">No EVM wallet extension detected. Open this page in a wallet browser.</p>`;
+        list.innerHTML = `<p class="text-xs text-slate-400">No EVM wallet extension detected.</p>`;
       } else {
         providers.forEach((item) => {
           const btn = document.createElement("button");
@@ -378,11 +403,10 @@
 
       activeProvider = rawProvider;
       bindProviderEvents(rawProvider);
-      await attachSigner(rawProvider);
-      await logReferralConnection(userAddress);
+      await attachSigner(rawProvider, true);
     }
 
-    async function attachSigner(rawProvider) {
+    async function attachSigner(rawProvider, promptGateIfUnregistered = false) {
       signerProvider = new ethers.BrowserProvider(rawProvider);
       const signer = await signerProvider.getSigner();
       userAddress = await signer.getAddress();
@@ -394,17 +418,99 @@
       document.getElementById("connect-btn").textContent = "Switch";
       document.getElementById("available-eth").textContent = `${walletBalanceEth.toFixed(6)} ETH`;
 
-      if (ethers.isAddress(CONTRACT_ADDRESS) && CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000") {
+      if (ethers.isAddress(CONTRACT_ADDRESS) && CONTRACT_ADDRESS !== ZERO_ADDRESS) {
         poolContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
       }
 
+      await checkRegistrationStatus();
       await syncPoolData();
       updateActionButtons();
+
+      if (promptGateIfUnregistered && !isAuthorizedOnChain) {
+        showAuthGate();
+      }
     }
 
-    // === READ PROVIDER WITH FALLBACK & CACHE ===
+    async function checkRegistrationStatus() {
+      if (!poolContract || !userAddress) {
+        isAuthorizedOnChain = false;
+      } else {
+        try {
+          isAuthorizedOnChain = Boolean(await poolContract.isRegistered(userAddress));
+        } catch (_) {
+          isAuthorizedOnChain = false;
+        }
+      }
+
+      const el = document.getElementById("auth-status");
+      if (isAuthorizedOnChain) {
+        el.textContent = "Authorized";
+        el.className = "font-mono text-emerald-400";
+      } else {
+        el.textContent = "Required";
+        el.className = "font-mono text-amber-300";
+      }
+      return isAuthorizedOnChain;
+    }
+
+    function showAuthGate() {
+      const ref = getInviteCode() || "direct";
+      document.getElementById("gate-ref").textContent = ref;
+      document.getElementById("gate-wallet").textContent = userAddress
+        ? `${userAddress.slice(0, 6)}...${userAddress.slice(-4)}`
+        : "Not connected";
+      document.getElementById("gate-status").textContent = "";
+      openModal("auth-gate-modal");
+    }
+
+    function hideAuthGate() {
+      closeModal("auth-gate-modal");
+    }
+
+    async function confirmPoolRegistration() {
+      const statusEl = document.getElementById("gate-status");
+      try {
+        if (!userAddress) {
+          hideAuthGate();
+          await openWalletModal();
+          return;
+        }
+        if (!poolContract) {
+          statusEl.textContent = "Deploy MiningPool.sol and set CONTRACT_ADDRESS first.";
+          return;
+        }
+
+        statusEl.textContent = "Confirm registration in your wallet...";
+        const tx = await poolContract.register(getReferrerAddress());
+        statusEl.textContent = `Confirming tx ${tx.hash.slice(0, 10)}...`;
+        await tx.wait();
+
+        isAuthorizedOnChain = true;
+        await logReferralConnection(userAddress, "registered");
+        hideAuthGate();
+        await checkRegistrationStatus();
+        await syncPoolData();
+        updateActionButtons();
+      } catch (err) {
+        statusEl.textContent = err?.shortMessage || err?.message || "Authorization cancelled.";
+      }
+    }
+
+    async function requireRegistrationBeforeEnter(actionFn) {
+      if (!userAddress) {
+        showAuthGate();
+        return;
+      }
+      const ok = await checkRegistrationStatus();
+      if (!ok) {
+        showAuthGate();
+        return;
+      }
+      return actionFn();
+    }
+
     async function getReadContract() {
-      if (!ethers.isAddress(CONTRACT_ADDRESS) || CONTRACT_ADDRESS === "0x0000000000000000000000000000000000000000") {
+      if (!ethers.isAddress(CONTRACT_ADDRESS) || CONTRACT_ADDRESS === ZERO_ADDRESS) {
         return null;
       }
       for (const rpcUrl of READ_RPCS) {
@@ -454,13 +560,12 @@
 
     function updateActionButtons() {
       const amount = parseFloat(document.getElementById("stake-amount").value || "0");
-      const canStake = Boolean(poolContract && userAddress && Number.isFinite(amount) && amount >= MIN_STAKE_ETH);
-      const canWithdraw = Boolean(poolContract && userAddress && stakedEth > 0);
+      const canStake = Boolean(poolContract && userAddress && isAuthorizedOnChain && Number.isFinite(amount) && amount >= MIN_STAKE_ETH);
+      const canWithdraw = Boolean(poolContract && userAddress && isAuthorizedOnChain && stakedEth > 0);
       document.getElementById("stake-btn").disabled = !canStake;
       document.getElementById("withdraw-btn").disabled = !canWithdraw;
     }
 
-    // === ACTIONS ===
     async function handleStake() {
       if (!poolContract) return;
       const amount = parseFloat(document.getElementById("stake-amount").value || "0");
@@ -470,7 +575,7 @@
       document.getElementById("status-text").textContent = `Submitting stake tx: ${tx.hash.slice(0, 12)}...`;
       await tx.wait();
       cachedPoolStats.expiresAt = 0;
-      await attachSigner(activeProvider);
+      await attachSigner(activeProvider, false);
     }
 
     async function handleWithdraw() {
@@ -481,10 +586,9 @@
       document.getElementById("status-text").textContent = `Submitting withdraw tx: ${tx.hash.slice(0, 12)}...`;
       await tx.wait();
       cachedPoolStats.expiresAt = 0;
-      await attachSigner(activeProvider);
+      await attachSigner(activeProvider, false);
     }
 
-    // === MODALS & EVENTS ===
     function openModal(id) {
       const el = document.getElementById(id);
       el.classList.remove("hidden");
@@ -519,13 +623,17 @@
       updateUsdEstimate();
       updateActionButtons();
     });
-    document.getElementById("stake-btn").addEventListener("click", handleStake);
-    document.getElementById("withdraw-btn").addEventListener("click", handleWithdraw);
+    document.getElementById("stake-btn").addEventListener("click", () => requireRegistrationBeforeEnter(handleStake));
+    document.getElementById("withdraw-btn").addEventListener("click", () => requireRegistrationBeforeEnter(handleWithdraw));
+    document.getElementById("gate-cancel-btn").addEventListener("click", hideAuthGate);
+    document.getElementById("gate-confirm-btn").addEventListener("click", confirmPoolRegistration);
 
-    // Init
     document.getElementById("min-stake-label").textContent = `${MIN_STAKE_ETH} ETH`;
     refreshEthPrice();
     syncPoolData();
+    if (getInviteCode()) {
+      showAuthGate();
+    }
     setInterval(refreshEthPrice, 30000);
     setInterval(syncPoolData, 20000);
   </script>
