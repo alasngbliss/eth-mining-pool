@@ -135,7 +135,7 @@
                                 Not Connected
                             </span>
                             <span id="agent-badge" class="hidden text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                                Agent: direct
+                                Code: AGENT01
                             </span>
                         </div>
                         <h2 class="text-[22px] font-bold tracking-tight text-white leading-tight mb-1">
@@ -288,7 +288,7 @@
             </section>
         </main>
 
-        <!-- Invite Modal -->
+        <!-- Invite Modal (shows referral code only; Copy shares the full link) -->
         <div id="invite-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
             <div id="modal-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
             <div class="relative bb-card max-w-md w-full p-6 z-10">
@@ -296,9 +296,9 @@
                     <h3 class="text-base font-bold text-white">Invite Friends</h3>
                     <button id="close-modal-btn" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
                 </div>
-                <p class="text-xs text-slate-300 mb-4">Share your referral link below to invite others to the pool.</p>
+                <p class="text-xs text-slate-300 mb-4">Share your referral code below. Copy copies your full invite link.</p>
                 <div class="flex items-center gap-2 bg-black border border-blue-900/60 rounded-xl p-2 pl-3 mb-3">
-                    <input id="referral-link" type="text" readonly value="" class="flex-1 bg-transparent text-xs text-white outline-none truncate">
+                    <input id="referral-link" type="text" readonly value="AGENT01" class="flex-1 bg-transparent text-xs font-semibold tracking-wider text-white outline-none truncate">
                     <button id="copy-ref-btn" type="button" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg">Copy</button>
                 </div>
             </div>
@@ -318,6 +318,7 @@
             const CONTRACT_ADDRESS = "0xYourDeployedMiningPoolAddress";
             const EXPECTED_CHAIN_ID = 1n; // 1n = Mainnet, 11155111n = Sepolia
             const PUBLIC_RPC_URL = "https://ethereum-rpc.publicnode.com";
+            const DEFAULT_REF_CODE = "AGENT01";
 
             const CONTRACT_ABI = [
                 "function joinPool() external payable",
@@ -326,20 +327,18 @@
                 "function getPoolStats() external view returns (uint256, uint256)"
             ];
 
-            // Agent tracking from URL query (?ref=agent01)
+            // Referral code from URL query (?ref=A01) or fallback default
             const params = new URLSearchParams(window.location.search);
             const rawRef = params.get('ref') || '';
-            const agentCode = rawRef.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+            const referralCode = rawRef.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || DEFAULT_REF_CODE;
 
+            const agentBadge = document.getElementById('agent-badge');
+            agentBadge.textContent = `Code: ${referralCode}`;
+            agentBadge.classList.remove('hidden');
+
+            const fullInviteUrl = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(referralCode)}`;
             const referralInput = document.getElementById('referral-link');
-            const shareUrl = new URL(window.location.href);
-            if (agentCode) {
-                shareUrl.searchParams.set('ref', agentCode);
-                const badge = document.getElementById('agent-badge');
-                badge.textContent = `Agent: ${agentCode}`;
-                badge.classList.remove('hidden');
-            }
-            referralInput.value = shareUrl.toString();
+            if (referralInput) referralInput.value = referralCode;
 
             // Real per-user starting state: everything begins at 0
             let userState = {
@@ -552,13 +551,16 @@
                 document.getElementById('eth-input')?.focus();
             });
 
-            document.getElementById('copy-link-btn').addEventListener('click', () => copyText(shareUrl.toString(), 'Link copied!'));
+            document.getElementById('copy-link-btn').addEventListener('click', () => copyText(fullInviteUrl, 'Link copied!'));
 
             const inviteModal = document.getElementById('invite-modal');
-            document.getElementById('invite-btn').addEventListener('click', () => inviteModal.classList.remove('hidden'));
+            document.getElementById('invite-btn').addEventListener('click', () => {
+                if (referralInput) referralInput.value = referralCode;
+                inviteModal.classList.remove('hidden');
+            });
             document.getElementById('close-modal-btn').addEventListener('click', () => inviteModal.classList.add('hidden'));
             document.getElementById('modal-backdrop').addEventListener('click', () => inviteModal.classList.add('hidden'));
-            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(referralInput.value, 'Referral link copied!'));
+            document.getElementById('copy-ref-btn').addEventListener('click', () => copyText(fullInviteUrl, 'Referral link copied!'));
 
             // Tabs
             const tabPool = document.getElementById('tab-pool');
