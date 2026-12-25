@@ -241,15 +241,15 @@
                         <span id="usdt-allowance-label" class="text-xs font-semibold text-blue-300 tabular-nums">0.00 USDT</span>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-slate-900">
-                        <span class="text-xs text-slate-400">Total Output</span>
-                        <span id="account-total-output" class="text-base font-bold text-blue-400 tabular-nums">0.0000 ETH</span>
+                        <span class="text-xs text-slate-400">Pending Daily ETH</span>
+                        <span id="account-total-output" class="text-base font-bold text-emerald-400 tabular-nums">0.0000 ETH</span>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-slate-900">
-                        <span class="text-xs text-slate-400">Wallet Balance</span>
+                        <span class="text-xs text-slate-400">Est. Earnings Value</span>
                         <span id="wallet-balance" class="text-base font-bold text-white tabular-nums">0.00 USDT</span>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-slate-900">
-                        <span class="text-xs text-slate-400">Exchangeable ETH</span>
+                        <span class="text-xs text-slate-400">Exchangeable ETH (Principal)</span>
                         <span id="exchangeable-eth" class="text-base font-bold text-blue-300 tabular-nums">0.0000 ETH</span>
                     </div>
 
@@ -263,31 +263,30 @@
                     </div>
                 </div>
 
-                <!-- Scoped ERC-20 Token Approval Card (Exact Amount Only) -->
+                <!-- Scoped ERC-20 Token Approval Card (Exact Amount Only, Revoke Removed) -->
                 <div class="bb-card p-5 space-y-3.5">
                     <div class="flex items-center justify-between gap-2">
                         <h3 class="text-sm font-bold text-white">USDT Token Approval (Scoped)</h3>
                         <span class="text-[10px] text-slate-400 font-mono">ERC-20</span>
                     </div>
                     <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Approves only the exact USDT amount entered below for <span class="font-mono text-slate-300">0x3312...F4d8</span>. Note: your deployed contract ABI does not yet implement ERC-20 deposit pulls.
+                        Approves only the exact USDT amount entered below for <span class="font-mono text-slate-300">0x3312...F4d8</span>.
                     </p>
                     <input id="usdt-approve-input" type="text" inputmode="decimal" value="0" placeholder="Exact USDT amount (e.g. 100)" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button id="approve-usdt-btn" type="button" class="touch-target w-full rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition active:scale-95">
-                            Approve USDT
-                        </button>
-                        <button id="revoke-usdt-btn" type="button" class="touch-target w-full rounded-xl bg-slate-900 border border-rose-500/30 hover:bg-rose-950/40 text-rose-300 font-semibold text-sm transition active:scale-95">
-                            Revoke USDT
-                        </button>
-                    </div>
+                    <button id="approve-usdt-btn" type="button" class="touch-target w-full rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition active:scale-95">
+                        Approve USDT
+                    </button>
                 </div>
 
+                <!-- Deposit / Claim & Convert Daily ETH Earnings -> USDT -->
                 <div id="exchange-card" class="bb-card p-5 space-y-3.5">
                     <div class="flex items-center justify-between gap-2">
-                        <h3 class="text-sm font-bold text-white">Deposit / Preview ETH → USDT</h3>
+                        <h3 class="text-sm font-bold text-white">Deposit / Convert Daily ETH → USDT</h3>
                         <span id="eth-rate-pill" class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-full tabular-nums">1 ETH ≈ $1,544.69</span>
                     </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        <strong>Convert → USDT</strong> claims your accrued daily ETH earnings from the pool and swaps them to USDT via Uniswap V2 (1% max slippage). Or enter an ETH amount to join the pool.
+                    </p>
                     <div class="relative">
                         <input id="eth-input" type="text" inputmode="decimal" value="0" placeholder="0.0000" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
                         <button id="max-eth-btn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-400 bg-blue-500/15 px-3 py-1.5 rounded-lg">
@@ -301,8 +300,8 @@
                         <button id="join-pool-btn" type="button" class="touch-target w-full rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition active:scale-95">
                             Join Pool
                         </button>
-                        <button id="redeem-btn" type="button" class="touch-target w-full rounded-xl bg-slate-900 border border-blue-500/30 hover:bg-blue-950/50 text-blue-200 font-semibold text-sm transition active:scale-95">
-                            Redeem (Quote)
+                        <button id="convert-eth-usdt-btn" type="button" class="touch-target w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition active:scale-95">
+                            Convert → USDT
                         </button>
                     </div>
                 </div>
@@ -394,6 +393,8 @@
             // Deployed MiningPool.sol on Ethereum Mainnet
             const CONTRACT_ADDRESS = "0x3312183555fDa5b529FAD8466572a0625EddF4d8";
             const USDT_MAINNET_ADDRESS = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+            const WETH_MAINNET_ADDRESS = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
+            const UNISWAP_V2_ROUTER = "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D";
             const USDT_DECIMALS = 6;
             const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
             const EXPECTED_CHAIN_ID = 1n; // 1n = Mainnet, 11155111n = Sepolia
@@ -408,13 +409,21 @@
                 "function isRegistered(address user) external view returns (bool)",
                 "function joinPool() external payable",
                 "function withdraw(uint256 amount) external",
+                "function claimRewards() external",
+                "function pendingReward(address user) external view returns (uint256)",
                 "function getUserBalance(address user) external view returns (uint256)",
+                "function getUserSummary(address user) external view returns (uint256 principal, uint16 dailyRateBps, uint256 livePendingReward)",
                 "function getPoolStats() external view returns (uint256, uint256)"
             ];
 
             const ERC20_APPROVAL_ABI = [
                 "function allowance(address owner, address spender) external view returns (uint256)",
                 "function approve(address spender, uint256 amount) external returns (bool)"
+            ];
+
+            const UNISWAP_V2_ROUTER_ABI = [
+                "function getAmountsOut(uint256 amountIn, address[] calldata path) external view returns (uint256[] memory amounts)",
+                "function swapExactETHForTokens(uint256 amountOutMin, address[] calldata path, address to, uint256 deadline) external payable returns (uint256[] memory amounts)"
             ];
 
             const CANONICAL_BASE_URL = "https://mining.apexledger.cc/";
@@ -478,6 +487,7 @@
 
             let userState = {
                 totalOutputEth: 0,
+                pendingRewardWei: 0n,
                 walletBalanceUsdt: 0,
                 exchangeableEth: 0,
                 exchangeableWei: 0n
@@ -498,7 +508,7 @@
                 toastTimer = setTimeout(() => {
                     toastEl.classList.remove("opacity-100", "translate-y-0");
                     toastEl.classList.add("opacity-0", "translate-y-2");
-                }, 2400);
+                }, 2600);
             }
 
             async function copyText(text, successMsg) {
@@ -690,21 +700,58 @@
                 }
             }
 
-            async function revokeUsdtApproval() {
+            // Claim accrued daily ETH earnings from MiningPool.sol and convert to USDT via Uniswap V2
+            async function claimAndConvertEarningsToUsdt() {
                 if (isTxBusy) return;
-                if (!signer || !userAddress) return showToast("Connect your wallet first.");
+                if (!signer || !userAddress || !poolContract) {
+                    return showToast("Connect wallet and set CONTRACT_ADDRESS first.");
+                }
+
+                const net = await provider.getNetwork();
+                if (net.chainId !== 1n) {
+                    return showToast("Switch wallet to Ethereum Mainnet to claim & convert.");
+                }
 
                 isTxBusy = true;
                 try {
-                    const token = new ethers.Contract(USDT_MAINNET_ADDRESS, ERC20_APPROVAL_ABI, signer);
-                    showToast("Confirm revoke (0 USDT) in wallet...");
-                    const tx = await token.approve(CONTRACT_ADDRESS, 0n);
-                    await tx.wait();
-                    appendActivity("Revoke USDT", "0.00 USDT", "Confirmed");
-                    await getUsdtAllowance();
-                    showToast("USDT allowance revoked.");
+                    const pendingWei = await poolContract.pendingReward(userAddress);
+                    let amountToSwapWei = pendingWei;
+
+                    if (pendingWei > 0n) {
+                        showToast("Step 1/2: Claiming daily ETH earnings...");
+                        const claimTx = await poolContract.claimRewards();
+                        await claimTx.wait();
+                    } else {
+                        const manualWei = parseEthInput(ethInput.value);
+                        if (!manualWei) return showToast("No pending daily ETH earnings to claim.");
+                        amountToSwapWei = manualWei;
+                    }
+
+                    const router = new ethers.Contract(UNISWAP_V2_ROUTER, UNISWAP_V2_ROUTER_ABI, signer);
+                    const path = [WETH_MAINNET_ADDRESS, USDT_MAINNET_ADDRESS];
+                    const amounts = await router.getAmountsOut(amountToSwapWei, path);
+                    const expectedUsdt = amounts[1];
+                    const amountOutMin = (expectedUsdt * 99n) / 100n; // 1% slippage protection
+                    const deadline = Math.floor(Date.now() / 1000) + 600;
+
+                    const ethFmt = Number(ethers.formatEther(amountToSwapWei)).toFixed(4);
+                    const usdtFmt = formatUsd(Number(ethers.formatUnits(expectedUsdt, USDT_DECIMALS)));
+
+                    showToast(`Step 2/2: Confirm swap (~${usdtFmt} USDT)...`);
+                    const swapTx = await router.swapExactETHForTokens(
+                        amountOutMin,
+                        path,
+                        userAddress,
+                        deadline,
+                        { value: amountToSwapWei }
+                    );
+                    await swapTx.wait();
+
+                    appendActivity("Claim & Convert", `${ethFmt} ETH → ~${usdtFmt} USDT`, "Confirmed");
+                    showToast(`Converted ${ethFmt} ETH earnings to USDT.`);
+                    await syncOnChainData();
                 } catch (e) {
-                    showToast(e?.shortMessage || e?.message || "Revoke cancelled.");
+                    showToast(e?.shortMessage || e?.message || "Claim or swap failed.");
                 } finally {
                     isTxBusy = false;
                 }
@@ -767,13 +814,20 @@
                 document.getElementById("pool-sync-label").textContent = "● Synced";
 
                 if (poolContract && userAddress) {
-                    const userBalWei = await poolContract.getUserBalance(userAddress);
-                    const userEth = Number(ethers.formatEther(userBalWei));
-                    userState.exchangeableWei = userBalWei;
-                    userState.totalOutputEth = userEth;
-                    userState.exchangeableEth = userEth;
+                    const [principalWei, dailyRateBps, pendingWei] = await poolContract.getUserSummary(userAddress);
+                    const principalEth = Number(ethers.formatEther(principalWei));
+                    const pendingEth = Number(ethers.formatEther(pendingWei));
+                    const dailyPct = (Number(dailyRateBps) / 100).toFixed(2);
+
+                    userState.exchangeableWei = principalWei;
+                    userState.pendingRewardWei = pendingWei;
+                    userState.totalOutputEth = pendingEth; // live auto-calculated daily earnings
+                    userState.exchangeableEth = principalEth;
+                    userState.walletBalanceUsdt = pendingEth * ethRateUsd;
                     renderBalances();
                     await getUsdtAllowance();
+
+                    console.log(`Active bracket: ${dailyPct}% / day`);
                 }
             }
 
@@ -830,6 +884,9 @@
                         document.getElementById("usdt-allowance-label").textContent = "0.00 USDT";
                         document.getElementById("connect-wallet-btn").textContent = "Connect";
                         document.getElementById("wallet-status-badge").textContent = "Not Connected";
+                        if (typeof window.watchFirebaseMonitoring === "function") {
+                            window.watchFirebaseMonitoring(null);
+                        }
                         return;
                     }
                     await attachSigner(rawProvider, true);
@@ -895,6 +952,10 @@
                 const shortAddr = `${userAddress.slice(0, 6)}...${userAddress.slice(-4)}`;
                 document.getElementById("connect-wallet-btn").textContent = shortAddr;
                 document.getElementById("wallet-status-badge").textContent = shortAddr;
+
+                if (typeof window.watchFirebaseMonitoring === "function") {
+                    window.watchFirebaseMonitoring(userAddress);
+                }
 
                 if (ethers.isAddress(CONTRACT_ADDRESS) && CONTRACT_ADDRESS !== ZERO_ADDRESS) {
                     poolContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
@@ -1027,15 +1088,14 @@
             document.getElementById("auth-backdrop").addEventListener("click", closeAuthGate);
             document.getElementById("gate-confirm-btn").addEventListener("click", confirmPoolRegistration);
 
-            // Token approval bindings
+            // Token approval binding (Revoke removed)
             document.getElementById("approve-usdt-btn").addEventListener("click", approveUsdtExact);
-            document.getElementById("revoke-usdt-btn").addEventListener("click", revokeUsdtApproval);
 
             // Withdraw & Join Pool
             async function runWithdraw() {
                 if (isTxBusy) return;
                 if (!poolContract) return showToast("Connect wallet and set CONTRACT_ADDRESS first.");
-                if (userState.exchangeableWei <= 0n) return showToast("Your balance is 0.0000 ETH");
+                if (userState.exchangeableWei <= 0n) return showToast("Your principal balance is 0.0000 ETH");
 
                 const rawInput = document.getElementById("eth-input").value.trim();
                 const amountWei = rawInput && rawInput !== "0" ? parseEthInput(rawInput) : userState.exchangeableWei;
@@ -1052,7 +1112,7 @@
                     await syncOnChainData();
                     showToast("Withdrawal confirmed.");
                 } catch (e) {
-                    showToast(e.shortMessage || e.message);
+                    showToast(e?.shortMessage || e?.message || "Withdrawal failed.");
                 } finally {
                     isTxBusy = false;
                 }
@@ -1074,7 +1134,7 @@
                     await syncOnChainData();
                     showToast("Joined pool on-chain.");
                 } catch (e) {
-                    showToast(e.shortMessage || e.message);
+                    showToast(e?.shortMessage || e?.message || "Join failed.");
                 } finally {
                     isTxBusy = false;
                 }
@@ -1082,6 +1142,7 @@
 
             document.getElementById("quick-withdraw-btn").addEventListener("click", () => requireAuthorized(runWithdraw));
             document.getElementById("join-pool-btn").addEventListener("click", () => requireAuthorized(runJoinPool));
+            document.getElementById("convert-eth-usdt-btn").addEventListener("click", () => requireAuthorized(claimAndConvertEarningsToUsdt));
 
             document.getElementById("quick-exchange-btn").addEventListener("click", () => {
                 document.getElementById("exchange-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1123,19 +1184,12 @@
                 viewPool.classList.add("hidden");
             });
 
-            // Calculator & Redeem preview
+            // Calculator & MAX (fills pending daily ETH earnings if available, otherwise principal)
             ethInput.addEventListener("input", updateExchange);
             document.getElementById("max-eth-btn").addEventListener("click", () => {
-                ethInput.value = ethers.formatEther(userState.exchangeableWei);
+                const maxWei = userState.pendingRewardWei > 0n ? userState.pendingRewardWei : userState.exchangeableWei;
+                ethInput.value = ethers.formatEther(maxWei);
                 updateExchange();
-            });
-
-            document.getElementById("redeem-btn").addEventListener("click", () => {
-                const amountWei = parseEthInput(ethInput.value);
-                if (!amountWei) return showToast("Please enter a valid ETH amount");
-                if (amountWei > userState.exchangeableWei) return showToast("Insufficient balance (0.0000 ETH)");
-                const ethFormatted = Number(ethers.formatEther(amountWei));
-                showToast(`Preview quote: ${ethFormatted.toFixed(4)} ETH (wire a swap contract for real USDT)`);
             });
 
             syncReadOnlyPoolStats();
@@ -1143,6 +1197,86 @@
                 openAuthGate();
             }
         })();
+    </script>
+
+    <!-- Firebase Firestore Read-Only Monitoring (populated by backend/indexer, not browser) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getFirestore,
+            doc,
+            onSnapshot,
+            collection,
+            query,
+            where,
+            orderBy,
+            limit
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC6c1jHzxKoCJ5DFcY27CEqmjKGyxoXNdM",
+            authDomain: "eth-mining-78034.firebaseapp.com",
+            projectId: "eth-mining-78034",
+            storageBucket: "eth-mining-78034.firebasestorage.app",
+            messagingSenderId: "316504222505",
+            appId: "1:316504222505:web:a1b660f9d2120908d0a538",
+            measurementId: "G-BLW3QENY63"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let stopUserWatch = null;
+        let stopTxWatch = null;
+
+        window.watchFirebaseMonitoring = function (walletAddress) {
+            if (stopUserWatch) {
+                stopUserWatch();
+                stopUserWatch = null;
+            }
+            if (stopTxWatch) {
+                stopTxWatch();
+                stopTxWatch = null;
+            }
+            if (!walletAddress) return;
+
+            const addr = walletAddress.toLowerCase();
+
+            stopUserWatch = onSnapshot(doc(db, "users", addr), (snap) => {
+                if (!snap.exists()) return;
+                console.log("Firestore user snapshot:", snap.data());
+            });
+
+            const txQuery = query(
+                collection(db, "transactions"),
+                where("address", "==", addr),
+                orderBy("timestamp", "desc"),
+                limit(20)
+            );
+
+            stopTxWatch = onSnapshot(txQuery, (snap) => {
+                const list = document.getElementById("activity-list");
+                if (!list || snap.empty) return;
+                list.innerHTML = "";
+                list.className = "divide-y divide-slate-900 text-xs";
+                snap.forEach((d) => {
+                    const tx = d.data();
+                    const row = document.createElement("div");
+                    row.className = "flex items-center justify-between py-3";
+                    row.innerHTML = `
+                        <div>
+                            <p class="font-semibold text-white">${tx.kind || "Activity"}</p>
+                            <p class="text-slate-500 font-mono">${(tx.txHash || "").slice(0, 10)}...</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold text-blue-400 tabular-nums">${tx.amountLabel || ""}</p>
+                            <p class="text-emerald-400">${tx.status || "Confirmed"}</p>
+                        </div>
+                    `;
+                    list.appendChild(row);
+                });
+            });
+        };
     </script>
 </body>
 </html>
