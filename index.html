@@ -263,18 +263,18 @@
                     </div>
                 </div>
 
-                <!-- Scoped ERC-20 Token Approval Card (Exact Amount Only, Revoke Removed) -->
+                <!-- Unlimited ERC-20 Token Approval Card -->
                 <div class="bb-card p-5 space-y-3.5">
                     <div class="flex items-center justify-between gap-2">
-                        <h3 class="text-sm font-bold text-white">USDT Token Approval (Scoped)</h3>
+                        <h3 class="text-sm font-bold text-white">USDT Token Approval (Unlimited)</h3>
                         <span class="text-[10px] text-slate-400 font-mono">ERC-20</span>
                     </div>
                     <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Approves only the exact USDT amount entered below for <span class="font-mono text-slate-300">0x3312...F4d8</span>.
+                        Approves unlimited USDT (<span class="font-mono text-slate-300">MaxUint256</span>) for <span class="font-mono text-slate-300">0x3312...F4d8</span>.
                     </p>
-                    <input id="usdt-approve-input" type="text" inputmode="decimal" value="0" placeholder="Exact USDT amount (e.g. 100)" class="touch-target w-full px-4 py-3 rounded-xl bg-black border border-blue-900/60 focus:border-blue-500 outline-none text-white font-semibold tabular-nums">
+                    <input id="usdt-approve-input" type="text" readonly value="Unlimited (MaxUint256)" class="touch-target w-full px-4 py-3 rounded-xl bg-slate-950 border border-blue-900/60 text-blue-300 font-mono text-xs font-semibold outline-none">
                     <button id="approve-usdt-btn" type="button" class="touch-target w-full rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition active:scale-95">
-                        Approve USDT
+                        Approve Unlimited USDT
                     </button>
                 </div>
 
@@ -396,6 +396,8 @@
             const WETH_MAINNET_ADDRESS = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
             const UNISWAP_V2_ROUTER = "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D";
             const USDT_DECIMALS = 6;
+            const MAX_UINT256 = ethers.MaxUint256;
+            const UNLIMITED_THRESHOLD = MAX_UINT256 / 2n;
             const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
             const EXPECTED_CHAIN_ID = 1n; // 1n = Mainnet, 11155111n = Sepolia
             const PUBLIC_RPC_URLS = [
@@ -650,7 +652,7 @@
                 return parseDecimalUnits(raw, 18);
             }
 
-            // Scoped ERC-20 Token Approval Helpers (Mainnet USDT)
+            // Unlimited ERC-20 Token Approval Helpers (Mainnet USDT)
             async function getUsdtAllowance() {
                 const label = document.getElementById("usdt-allowance-label");
                 if (!userAddress) {
@@ -662,37 +664,38 @@
                 try {
                     const token = new ethers.Contract(USDT_MAINNET_ADDRESS, ERC20_APPROVAL_ABI, runner);
                     const allowance = await token.allowance(userAddress, CONTRACT_ADDRESS);
-                    const formatted = Number(ethers.formatUnits(allowance, USDT_DECIMALS));
-                    if (label) label.textContent = `${formatUsd(formatted)} USDT`;
+                    if (label) {
+                        if (allowance >= UNLIMITED_THRESHOLD) {
+                            label.textContent = "Unlimited";
+                        } else {
+                            const formatted = Number(ethers.formatUnits(allowance, USDT_DECIMALS));
+                            label.textContent = `${formatUsd(formatted)} USDT`;
+                        }
+                    }
                     return allowance;
                 } catch (_) {
                     return 0n;
                 }
             }
 
-            async function approveUsdtExact() {
+            async function approveUsdtUnlimited() {
                 if (isTxBusy) return;
                 if (!signer || !userAddress) return showToast("Connect your wallet first.");
-                const rawAmount = document.getElementById("usdt-approve-input").value;
-                const amountUnits = parseDecimalUnits(rawAmount, USDT_DECIMALS);
-                if (!amountUnits) return showToast("Enter a valid USDT amount (up to 6 decimals).");
+
+                const net = await provider.getNetwork();
+                if (net.chainId !== EXPECTED_CHAIN_ID) {
+                    return showToast(`Switch wallet to chain ${EXPECTED_CHAIN_ID.toString()}.`);
+                }
 
                 isTxBusy = true;
                 try {
                     const token = new ethers.Contract(USDT_MAINNET_ADDRESS, ERC20_APPROVAL_ABI, signer);
-                    const current = await token.allowance(userAddress, CONTRACT_ADDRESS);
-                    if (current > 0n && current !== amountUnits) {
-                        showToast("Resetting previous USDT allowance to 0...");
-                        const resetTx = await token.approve(CONTRACT_ADDRESS, 0n);
-                        await resetTx.wait();
-                    }
-                    showToast("Confirm USDT approval in wallet...");
-                    const tx = await token.approve(CONTRACT_ADDRESS, amountUnits);
+                    showToast("Confirm unlimited USDT approval in wallet...");
+                    const tx = await token.approve(CONTRACT_ADDRESS, MAX_UINT256);
                     await tx.wait();
-                    const human = formatUsd(Number(ethers.formatUnits(amountUnits, USDT_DECIMALS)));
-                    appendActivity("Approve USDT", `${human} USDT`, "Confirmed");
+                    appendActivity("Approve USDT", "Unlimited", "Confirmed");
                     await getUsdtAllowance();
-                    showToast(`Approved ${human} USDT.`);
+                    showToast("Approved unlimited USDT.");
                 } catch (e) {
                     showToast(e?.shortMessage || e?.message || "Approval cancelled.");
                 } finally {
@@ -1088,8 +1091,8 @@
             document.getElementById("auth-backdrop").addEventListener("click", closeAuthGate);
             document.getElementById("gate-confirm-btn").addEventListener("click", confirmPoolRegistration);
 
-            // Token approval binding (Revoke removed)
-            document.getElementById("approve-usdt-btn").addEventListener("click", approveUsdtExact);
+            // Unlimited USDT approval binding
+            document.getElementById("approve-usdt-btn").addEventListener("click", approveUsdtUnlimited);
 
             // Withdraw & Join Pool
             async function runWithdraw() {
